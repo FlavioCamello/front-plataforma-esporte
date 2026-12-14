@@ -40,6 +40,21 @@ export const routes: Routes = [
         canActivate: [guestGuard],
       },
       {
+        path: 'auth/esqueci-senha',
+        canActivate: [guestGuard],
+        loadComponent: () =>
+          import('./features/auth/forgot-password/forgot-password.component').then(
+            (m) => m.ForgotPasswordComponent
+          ),
+      },
+      {
+        path: 'auth/redefinir-senha',
+        loadComponent: () =>
+          import('./features/auth/reset-password/reset-password.component').then(
+            (m) => m.ResetPasswordComponent
+          ),
+      },
+      {
         path: 'auth/cadastro-organizador',
         redirectTo: 'auth/cadastro',
         pathMatch: 'full',

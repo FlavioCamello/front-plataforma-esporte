@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  min-height: 100%;
+}
+
+.auth-page.app-page {
+  min-height: 100%;
+  background: var(--surface-gradient);
+  padding-top: calc(var(--app-page-padding) + var(--app-safe-top));
+}
+
+.auth-card {
+  max-width: 440px;
+}
+
+.auth-brand {
+  display: flex;
+  justify-content: center;
+  margin: 0.25rem 0 1rem;
+  text-decoration: none;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.error-banner {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.875rem;
+}
+
+.success-banner {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 0.875rem;
+}
+
+.local-link {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+
+  a {
+    color: var(--brand-teal);
+    font-weight: 600;
+  }
+}
+
+.auth-footer {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: rgba(0, 0, 0, 0.7);
+
+  a {
+    color: var(--brand-teal);
+    text-decoration: none;
+    font-weight: 500;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}

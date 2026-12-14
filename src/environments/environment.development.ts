@@ -8,6 +8,10 @@ export const environment = {
   googleAuthStatusPath: '/api/auth/google/status',
   credentialsLoginPath: '/api/auth/login',
   registerPath: '/api/auth/register',
+  /** Caixa que recebe os e-mails no Docker local (Mailpit). Vazio em produção. */
+  mailInboxUrl: 'http://localhost:8025',
+  forgotPasswordPath: '/api/auth/forgot-password',
+  resetPasswordPath: '/api/auth/reset-password',
   completeProfilePath: '/api/me/profile',
   meRegistrationsPath: '/api/me/registrations',
   eventsPath: '/api/events',

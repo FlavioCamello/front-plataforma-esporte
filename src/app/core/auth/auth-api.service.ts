@@ -107,6 +107,21 @@ export class AuthApiService {
     return this.http.post<void>(`${this.baseUrl}/api/me/password`, request);
   }
 
+  requestPasswordReset(email: string): Observable<{ message: string; resetUrl?: string | null }> {
+    return this.http.post<{ message: string; resetUrl?: string | null }>(
+      `${this.baseUrl}${environment.forgotPasswordPath}`,
+      { email: email.trim() }
+    );
+  }
+
+  resetPassword(token: string, password: string, confirmPassword: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}${environment.resetPasswordPath}`, {
+      token,
+      password,
+      confirmPassword,
+    });
+  }
+
   /** CPF/CNPJ são enviados apenas com dígitos; documento estrangeiro vai como digitado. */
   private normalizeDocument(documentType: string, document: string): string {
     return documentType === 'Foreign' ? document.trim() : document.replace(/\D/g, '');
