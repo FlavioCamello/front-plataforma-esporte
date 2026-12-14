@@ -78,37 +78,39 @@
         </p>
       }
 
-      @if (!isDevMock) {
-        <div class="dev-hint">
-          <p><strong>API:</strong> {{ apiUrl }}</p>
-          <p>Conta de desenvolvimento (seed do backend):</p>
-          <ul>
-            @for (account of devAccounts; track account.identifier) {
-              <li>
-                <button type="button" class="account-link" (click)="fillDevAccount(account.identifier, account.password)">
-                  <strong>{{ account.label }}:</strong> {{ account.identifier }}
-                </button>
-              </li>
+      @if (showDevHint) {
+        @if (!isDevMock) {
+          <div class="dev-hint">
+            <p><strong>API:</strong> {{ apiUrl }}</p>
+            <p>Conta de desenvolvimento (seed do backend):</p>
+            <ul>
+              @for (account of devAccounts; track account.identifier) {
+                <li>
+                  <button type="button" class="account-link" (click)="fillDevAccount(account.identifier, account.password)">
+                    <strong>{{ account.label }}:</strong> {{ account.identifier }}
+                  </button>
+                </li>
+              }
+            </ul>
+            <p class="dev-note">Senha: <code>{{ devPasswordHint }}</code></p>
+          </div>
+        } @else {
+          <div class="dev-hint">
+            <p><strong>Modo mock</strong> — não conecta à API:</p>
+            <ul>
+              @for (account of devAccounts; track account.identifier) {
+                <li>
+                  <button type="button" class="account-link" (click)="fillDevAccount(account.identifier, account.password)">
+                    <strong>{{ account.label }}:</strong> {{ account.identifier }} / {{ account.password }}
+                  </button>
+                </li>
+              }
+            </ul>
+            @if (isGoogleMock) {
+              <p class="dev-note">“Entrar com Google” simula login mock.</p>
             }
-          </ul>
-          <p class="dev-note">Senha: <code>{{ devPasswordHint }}</code></p>
-        </div>
-      } @else {
-        <div class="dev-hint">
-          <p><strong>Modo mock</strong> — não conecta à API:</p>
-          <ul>
-            @for (account of devAccounts; track account.identifier) {
-              <li>
-                <button type="button" class="account-link" (click)="fillDevAccount(account.identifier, account.password)">
-                  <strong>{{ account.label }}:</strong> {{ account.identifier }} / {{ account.password }}
-                </button>
-              </li>
-            }
-          </ul>
-          @if (isGoogleMock) {
-            <p class="dev-note">“Entrar com Google” simula login mock.</p>
-          }
-        </div>
+          </div>
+        }
       }
 
       <p class="auth-footer">

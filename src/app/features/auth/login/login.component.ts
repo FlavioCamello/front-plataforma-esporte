@@ -49,6 +49,7 @@ export class LoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   readonly isDevMock = environment.useAuthMock;
+  readonly showDevHint = !environment.production;
   readonly isGoogleMock = environment.useAuthMockGoogle;
   readonly apiUrl = environment.apiUrl;
   readonly devPasswordHint = 'SenhaForte@123';
