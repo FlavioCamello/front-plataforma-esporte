@@ -4,6 +4,7 @@ import {
   OnDestroy,
   OnInit,
   PLATFORM_ID,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -13,7 +14,11 @@ import { MatCardModule } from '@angular/material/card';
 import { firstValueFrom } from 'rxjs';
 
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../core/auth/auth-http.util';
-import { RegistrationCheckout } from '../../../core/models/registration.model';
+import {
+  PaymentMethodKind,
+  RegistrationCharge,
+  RegistrationCheckout,
+} from '../../../core/models/registration.model';
 import { RegistrationsApiService } from '../../../core/registrations/registrations-api.service';
 import { USER_HOME_ROUTE } from '../../../core/routing/app-routes';
 
@@ -63,8 +68,22 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
   readonly qrCode = signal<string | null>(null);
   readonly qrImage = signal<string | null>(null);
   readonly copied = signal(false);
+  readonly method = signal<PaymentMethodKind>('pix');
+
+  /** Pix aberto mostra o que já foi cobrado; antes de pagar, o orçamento da forma escolhida. */
+  readonly charge = computed<RegistrationCharge | null>(() => {
+    const checkout = this.checkout();
+    if (!checkout) {
+      return null;
+    }
+    if (this.phase() === 'pix' && checkout.openCharge) {
+      return checkout.openCharge;
+    }
+    return checkout.paymentOptions?.find((option) => option.method === this.method()) ?? null;
+  });
 
   private brick: MpBrickController | null = null;
+  private brickMount = 0;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
@@ -81,6 +100,18 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
 
   needsTestPayerEmail(): boolean {
     return this.payableEmail(this.checkout()?.payerEmail ?? '') === null;
+  }
+
+  async chooseMethod(method: PaymentMethodKind): Promise<void> {
+    const checkout = this.checkout();
+    if (method === this.method() || !checkout || this.phase() !== 'pay') {
+      return;
+    }
+    this.method.set(method);
+    this.errorMessage.set(null);
+    this.unmountBrick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await this.mountBrick(checkout);
   }
 
   async copyPix(): Promise<void> {
@@ -138,6 +169,15 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
   }
 
   private async mountBrick(checkout: RegistrationCheckout): Promise<void> {
+    const mount = ++this.brickMount;
+    const method = this.method();
+    const charge = checkout.paymentOptions?.find((option) => option.method === method);
+    if (!charge) {
+      this.errorMessage.set('Não foi possível calcular o valor deste pagamento.');
+      this.phase.set('error');
+      return;
+    }
+
     const config = await firstValueFrom(this.api.brickConfig()).catch((err) =>
       mapAuthHttpError(err, 'Não foi possível carregar o pagamento.')
     );
@@ -155,21 +195,26 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (mount !== this.brickMount) {
+      return;
+    }
+
     const mp = new MercadoPago(config.publicKey, { locale: 'pt-BR' });
     const payerEmail = this.payableEmail(checkout.payerEmail);
-    this.brick = await mp.bricks().create('payment', 'paymentBrick_container', {
+    const paymentMethods =
+      method === 'pix'
+        ? { bankTransfer: 'all' }
+        : {
+            creditCard: 'all',
+            debitCard: 'all',
+            maxInstallments: config.maxInstallments > 0 ? config.maxInstallments : 10,
+          };
+    const brick = await mp.bricks().create('payment', 'paymentBrick_container', {
       initialization: {
-        amount: checkout.priceSnapshot,
+        amount: charge.total,
         ...(payerEmail ? { payer: { email: payerEmail } } : {}),
       },
-      customization: {
-        paymentMethods: {
-          creditCard: 'all',
-          debitCard: 'all',
-          bankTransfer: 'all',
-          maxInstallments: config.maxInstallments > 0 ? config.maxInstallments : 10,
-        },
-      },
+      customization: { paymentMethods },
       callbacks: {
         onReady: () => undefined,
         onError: () => {
@@ -178,6 +223,11 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
         onSubmit: ({ formData }: { formData: BrickFormData }) => this.submitBrick(checkout, formData),
       },
     });
+    if (mount !== this.brickMount) {
+      brick.unmount?.();
+      return;
+    }
+    this.brick = brick;
   }
 
   private submitBrick(checkout: RegistrationCheckout, formData: BrickFormData): Promise<void> {
@@ -263,6 +313,7 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
   }
 
   private unmountBrick(): void {
+    this.brickMount += 1;
     try {
       this.brick?.unmount?.();
     } catch {

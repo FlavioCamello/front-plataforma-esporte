@@ -17,6 +17,22 @@ export interface RegistrationCheckout {
   payerEmail: string;
   qrCode?: string | null;
   qrCodeBase64?: string | null;
+  /** Um orçamento por forma de pagamento. Todas as taxas incidem sobre o valor da inscrição. */
+  paymentOptions: RegistrationCharge[];
+  /** Cobrança já enviada ao Mercado Pago (ex.: Pix aguardando). */
+  openCharge?: RegistrationCharge | null;
+}
+
+export type PaymentMethodKind = 'pix' | 'card';
+
+export interface RegistrationCharge {
+  method: PaymentMethodKind;
+  baseAmount: number;
+  convenienceFeePercent: number;
+  convenienceFee: number;
+  methodFeePercent: number;
+  methodFee: number;
+  total: number;
 }
 
 export interface PayRegistrationRequest {

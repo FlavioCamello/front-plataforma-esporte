@@ -13,11 +13,51 @@
     <header>
       <p class="kicker">Pagamento</p>
       <h1>{{ item.eventName }}</h1>
-      <p class="amount">{{ item.priceSnapshot | currency: 'BRL' }}</p>
+      <p class="amount">{{ (charge()?.total ?? item.priceSnapshot) | currency: 'BRL' }}</p>
       @if (item.paymentExpiresAt && phase() !== 'confirmed' && phase() !== 'closed') {
         <p class="muted">Pague até {{ item.paymentExpiresAt | date: 'dd/MM · HH:mm' }}.</p>
       }
     </header>
+
+    @if (phase() === 'pay') {
+      <div class="methods" role="radiogroup" aria-label="Forma de pagamento">
+        @for (option of item.paymentOptions; track option.method) {
+          <button
+            type="button"
+            class="method"
+            role="radio"
+            [class.selected]="method() === option.method"
+            [attr.aria-checked]="method() === option.method"
+            (click)="chooseMethod(option.method)"
+          >
+            <span class="method-name">{{ option.method === 'pix' ? 'Pix' : 'Cartão' }}</span>
+            <span class="method-total">{{ option.total | currency: 'BRL' }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    @if ((phase() === 'pay' || phase() === 'pix') && charge(); as c) {
+      <dl class="breakdown">
+        <div>
+          <dt>Inscrição</dt>
+          <dd>{{ c.baseAmount | currency: 'BRL' }}</dd>
+        </div>
+        @if (c.convenienceFee + c.methodFee > 0) {
+          <div>
+            <dt>Taxas</dt>
+            <dd>{{ c.convenienceFee + c.methodFee | currency: 'BRL' }}</dd>
+          </div>
+        }
+        <div class="total">
+          <dt>Total</dt>
+          <dd>{{ c.total | currency: 'BRL' }}</dd>
+        </div>
+      </dl>
+      @if (phase() === 'pay' && c.method === 'card') {
+        <p class="muted small">Parcelando, o Mercado Pago soma os juros das parcelas a este total.</p>
+      }
+    }
 
     @if (phase() === 'pay') {
       @if (needsTestPayerEmail()) {
@@ -31,7 +71,7 @@
         <h2>Pague com Pix</h2>
         <p class="lead">
           Abra o app do banco, escaneie o QR Code ou copie o código e pague
-          {{ item.priceSnapshot | currency: 'BRL' }}. A inscrição confirma sozinha
+          {{ (charge()?.total ?? item.priceSnapshot) | currency: 'BRL' }}. A inscrição confirma sozinha
           quando o pagamento cair.
         </p>
         @if (qrImage()) {
