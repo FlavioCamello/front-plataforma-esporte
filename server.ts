@@ -21,21 +21,20 @@ export function app(): express.Express {
     res.redirect(302, '/e');
   });
 
-  // JS/CSS com hash podem ficar em cache. HTML não: o navegador guardaria a página
-  // e depois pediria chunks que o deploy seguinte já removeu.
-  server.get(
-    '**',
+  // JS/CSS com hash podem ficar em cache. HTML pré-renderizado não é servido:
+  // a vitrine /e precisa listar eventos publicados depois do build.
+  server.get('**', (req, res, next) => {
+    if (!/\.[a-zA-Z0-9]+$/.test(req.path) || req.path.endsWith('.html')) {
+      next();
+      return;
+    }
+
     express.static(browserDistFolder, {
       maxAge: '1y',
       index: false,
       redirect: false,
-      setHeaders(res, filePath) {
-        if (filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
-        }
-      },
-    }),
-  );
+    })(req, res, next);
+  });
 
   server.get('**', (req, res, next) => {
     if (/\.[a-zA-Z0-9]+$/.test(req.path) && !req.path.endsWith('.html')) {
