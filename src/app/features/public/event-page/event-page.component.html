@@ -119,7 +119,7 @@
                   >{{ genderLabel(cat.gender)
                   }}{{
                     cat.minAge != null || cat.maxAge != null
-                      ? ' · ' + (cat.minAge ?? '?') + '–' + (cat.maxAge ?? '?') + ' anos'
+                      ? ' · ' + ageLabel(cat.minAge, cat.maxAge)
                       : ''
                   }}</span
                 >

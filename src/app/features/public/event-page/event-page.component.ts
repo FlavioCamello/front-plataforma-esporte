@@ -138,6 +138,19 @@ export class EventPageComponent implements OnInit {
     return CATEGORY_GENDER_OPTIONS.find((o) => o.value === gender)?.label ?? gender;
   }
 
+  ageLabel(minAge?: number | null, maxAge?: number | null): string {
+    if (minAge != null && maxAge != null) {
+      return `${minAge}–${maxAge} anos`;
+    }
+    if (minAge != null) {
+      return `${minAge}+ anos`;
+    }
+    if (maxAge != null) {
+      return `até ${maxAge} anos`;
+    }
+    return '';
+  }
+
   categoryNames(categoryIds: string[]): string {
     const cats = this.event()?.categories ?? [];
     return categoryIds
