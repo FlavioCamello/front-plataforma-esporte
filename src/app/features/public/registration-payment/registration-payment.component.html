@@ -28,6 +28,7 @@
             role="radio"
             [class.selected]="method() === option.method"
             [attr.aria-checked]="method() === option.method"
+            [disabled]="paying()"
             (click)="chooseMethod(option.method)"
           >
             <span class="method-name">{{ option.method === 'pix' ? 'Pix' : 'Cartão' }}</span>
@@ -60,10 +61,17 @@
     }
 
     @if (phase() === 'pay') {
-      @if (needsTestPayerEmail()) {
-        <p class="muted">No teste, use um e-mail comum. O e-mail de comprador de teste do Mercado Pago é recusado.</p>
+      @if (method() === 'pix') {
+        <p class="muted small">O QR Code e o código copia e cola aparecem nesta tela.</p>
+        <button type="button" class="copy generate" (click)="generatePix()" [disabled]="paying()">
+          {{ paying() ? 'Gerando Pix…' : 'Gerar Pix' }}
+        </button>
+      } @else {
+        @if (needsTestPayerEmail()) {
+          <p class="muted">No teste, use um e-mail comum. O e-mail de comprador de teste do Mercado Pago é recusado.</p>
+        }
+        <div id="paymentBrick_container"></div>
       }
-      <div id="paymentBrick_container"></div>
     }
 
     @if (phase() === 'pix') {

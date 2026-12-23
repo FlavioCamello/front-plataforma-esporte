@@ -68,6 +68,7 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
   readonly qrCode = signal<string | null>(null);
   readonly qrImage = signal<string | null>(null);
   readonly copied = signal(false);
+  readonly paying = signal(false);
   readonly method = signal<PaymentMethodKind>('pix');
 
   /** Pix aberto mostra o que já foi cobrado; antes de pagar, o orçamento da forma escolhida. */
@@ -99,19 +100,47 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
   }
 
   needsTestPayerEmail(): boolean {
-    return this.payableEmail(this.checkout()?.payerEmail ?? '') === null;
+    return this.method() === 'card' && this.payableEmail(this.checkout()?.payerEmail ?? '') === null;
   }
 
   async chooseMethod(method: PaymentMethodKind): Promise<void> {
     const checkout = this.checkout();
-    if (method === this.method() || !checkout || this.phase() !== 'pay') {
+    if (method === this.method() || !checkout || this.phase() !== 'pay' || this.paying()) {
       return;
     }
     this.method.set(method);
     this.errorMessage.set(null);
     this.unmountBrick();
+    if (method !== 'card') {
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 0));
     await this.mountBrick(checkout);
+  }
+
+  async generatePix(): Promise<void> {
+    const checkout = this.checkout();
+    if (!checkout || this.phase() !== 'pay' || this.method() !== 'pix' || this.paying()) {
+      return;
+    }
+    this.paying.set(true);
+    this.errorMessage.set(null);
+    try {
+      const result = await firstValueFrom(
+        this.api.pay(checkout.eventId, checkout.id, {
+          paymentMethodId: 'pix',
+          token: null,
+          issuerId: null,
+          installments: 1,
+          idempotencyKey: this.newIdempotencyKey(),
+        })
+      ).catch((err) => mapAuthHttpError(err, 'Não foi possível gerar o Pix.'));
+      this.applyPayResult(result);
+    } catch (error) {
+      this.errorMessage.set(getAuthErrorMessage(error));
+    } finally {
+      this.paying.set(false);
+    }
   }
 
   async copyPix(): Promise<void> {
@@ -142,7 +171,7 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
         return;
       }
       this.applyCheckout(checkout);
-      if (this.phase() === 'pay') {
+      if (this.phase() === 'pay' && this.method() === 'card') {
         await new Promise((resolve) => setTimeout(resolve, 0));
         await this.mountBrick(checkout);
       }
@@ -251,21 +280,30 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
     )
       .catch((err) => mapAuthHttpError(err, 'Não foi possível processar o pagamento.'))
       .then((result) => {
-        if (result.status === 'Rejected') {
-          throw new Error(result.message || 'Pagamento não aprovado. Confira os dados ou escolha outro meio.');
-        }
-        if (result.status === 'Pending') {
-          this.showPix(result.qrCode, result.qrCodeBase64);
-          queueMicrotask(() => this.unmountBrick());
-          return;
-        }
-        this.phase.set('confirmed');
-        void this.router.navigate([this.homeRegistrations], { queryParams: { payment: 'success' } });
+        this.applyPayResult(result);
       })
       .catch((error: unknown) => {
         this.errorMessage.set(getAuthErrorMessage(error));
         throw error;
       });
+  }
+
+  private applyPayResult(result: {
+    status: string;
+    message?: string | null;
+    qrCode?: string | null;
+    qrCodeBase64?: string | null;
+  }): void {
+    if (result.status === 'Rejected') {
+      throw new Error(result.message || 'Pagamento não aprovado. Confira os dados ou escolha outro meio.');
+    }
+    if (result.status === 'Pending') {
+      this.showPix(result.qrCode, result.qrCodeBase64);
+      queueMicrotask(() => this.unmountBrick());
+      return;
+    }
+    this.phase.set('confirmed');
+    void this.router.navigate([this.homeRegistrations], { queryParams: { payment: 'success' } });
   }
 
   private showPix(qrCode?: string | null, qrBase64?: string | null): void {
