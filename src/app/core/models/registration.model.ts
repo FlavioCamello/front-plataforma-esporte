@@ -1,6 +1,6 @@
 export type RegistrationStatus = 'Pending' | 'Confirmed' | 'Cancelled';
 
-/** UC-36 — Payment Brick. */
+/** UC-36 — Pix na tela e Card Payment Brick. */
 export interface BrickConfig {
   publicKey?: string | null;
   maxInstallments: number;

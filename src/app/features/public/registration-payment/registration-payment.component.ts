@@ -225,25 +225,25 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
     }
 
     const mp = new MercadoPago(config.publicKey, { locale: 'pt-BR' });
-    const paymentMethods =
-      method === 'pix'
-        ? { bankTransfer: 'all' }
-        : {
-            creditCard: 'all',
-            debitCard: 'all',
-            maxInstallments: config.maxInstallments > 0 ? config.maxInstallments : 10,
-          };
-    const brick = await mp.bricks().create('payment', 'paymentBrick_container', {
+    const payerEmail = this.payableEmail(checkout.payerEmail);
+    const brick = await mp.bricks().create('cardPayment', 'paymentBrick_container', {
       initialization: {
         amount: charge.total,
+        ...(payerEmail ? { payer: { email: payerEmail } } : {}),
       },
-      customization: { paymentMethods },
+      customization: {
+        paymentMethods: {
+          maxInstallments: config.maxInstallments > 0 ? config.maxInstallments : 10,
+        },
+        visual: { hideFormTitle: true },
+      },
       callbacks: {
         onReady: () => undefined,
         onError: () => {
           this.errorMessage.set('O formulário de pagamento falhou. Atualize a página.');
         },
-        onSubmit: ({ formData }: { formData: BrickFormData }) => this.submitBrick(checkout, formData),
+        onSubmit: (payload: BrickFormData | { formData?: BrickFormData }) =>
+          this.submitBrick(checkout, this.cardFormData(payload)),
       },
     });
     if (mount !== this.brickMount) {
@@ -264,7 +264,7 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
         installments: formData.installments ?? 1,
         idempotencyKey: this.newIdempotencyKey(),
         payer: {
-          email: formData.payer?.email ?? null,
+          email: formData.payer?.email ?? checkout.payerEmail ?? null,
           identification: {
             type: formData.payer?.identification?.type ?? null,
             number: formData.payer?.identification?.number ?? null,
@@ -375,6 +375,27 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
       script.onerror = () => reject(new Error('Não foi possível carregar o Mercado Pago.'));
       this.document.head.appendChild(script);
     });
+  }
+
+  private cardFormData(payload: BrickFormData | { formData?: BrickFormData }): BrickFormData {
+    if (payload && typeof payload === 'object' && 'formData' in payload && payload.formData) {
+      return payload.formData;
+    }
+    return payload as BrickFormData;
+  }
+
+  private payableEmail(value: string): string | null {
+    const email = value.trim();
+    const at = email.indexOf('@');
+    if (at <= 0 || at !== email.lastIndexOf('@') || at >= email.length - 1) {
+      return null;
+    }
+    const host = email.slice(at + 1).toLowerCase();
+    if (host.includes(' ') || !host.includes('.')) {
+      return null;
+    }
+    const reserved = ['.local', '.localhost', '.test', '.example', '.invalid'];
+    return reserved.some((suffix) => host.endsWith(suffix)) ? null : email;
   }
 
   private newIdempotencyKey(): string {
