@@ -99,10 +99,6 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
     this.unmountBrick();
   }
 
-  needsTestPayerEmail(): boolean {
-    return this.method() === 'card' && this.payableEmail(this.checkout()?.payerEmail ?? '') === null;
-  }
-
   async chooseMethod(method: PaymentMethodKind): Promise<void> {
     const checkout = this.checkout();
     if (method === this.method() || !checkout || this.phase() !== 'pay' || this.paying()) {
@@ -229,7 +225,6 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
     }
 
     const mp = new MercadoPago(config.publicKey, { locale: 'pt-BR' });
-    const payerEmail = this.payableEmail(checkout.payerEmail);
     const paymentMethods =
       method === 'pix'
         ? { bankTransfer: 'all' }
@@ -241,7 +236,6 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
     const brick = await mp.bricks().create('payment', 'paymentBrick_container', {
       initialization: {
         amount: charge.total,
-        ...(payerEmail ? { payer: { email: payerEmail } } : {}),
       },
       customization: { paymentMethods },
       callbacks: {
@@ -381,20 +375,6 @@ export class RegistrationPaymentComponent implements OnInit, OnDestroy {
       script.onerror = () => reject(new Error('Não foi possível carregar o Mercado Pago.'));
       this.document.head.appendChild(script);
     });
-  }
-
-  private payableEmail(value: string): string | null {
-    const email = value.trim();
-    const at = email.indexOf('@');
-    if (at <= 0 || at !== email.lastIndexOf('@') || at >= email.length - 1) {
-      return null;
-    }
-    const host = email.slice(at + 1).toLowerCase();
-    if (host.includes(' ') || !host.includes('.')) {
-      return null;
-    }
-    const reserved = ['.local', '.localhost', '.test', '.example', '.invalid'];
-    return reserved.some((suffix) => host.endsWith(suffix)) ? null : email;
   }
 
   private newIdempotencyKey(): string {

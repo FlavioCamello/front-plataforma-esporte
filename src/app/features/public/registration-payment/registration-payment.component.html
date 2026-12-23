@@ -67,9 +67,6 @@
           {{ paying() ? 'Gerando Pix…' : 'Gerar Pix' }}
         </button>
       } @else {
-        @if (needsTestPayerEmail()) {
-          <p class="muted">No teste, use um e-mail comum. O e-mail de comprador de teste do Mercado Pago é recusado.</p>
-        }
         <div id="paymentBrick_container"></div>
       }
     }
