@@ -1,0 +1,88 @@
+<div class="page">
+  <header class="page-head">
+    <h1>Aprovações</h1>
+    <p class="subtitle">Eventos enviados pelos organizadores, fora da vitrine até a sua decisão.</p>
+  </header>
+
+  @if (errorMessage()) {
+    <p class="error" role="alert">{{ errorMessage() }}</p>
+  }
+  @if (successMessage()) {
+    <p class="success" role="status">{{ successMessage() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="muted">Carregando fila…</p>
+  } @else if (items().length === 0) {
+    <p class="muted">Nenhum evento aguardando análise.</p>
+  } @else {
+    <ul class="queue">
+      @for (row of items(); track row.id) {
+        <li>
+          <div class="queue-main">
+            <strong>{{ row.name }}</strong>
+            <span>{{ row.organizerName }} · {{ row.organizerEmail || 'sem e-mail' }}</span>
+            <small>
+              {{ row.organizerVerified ? 'Organizador verificado' : 'Primeira publicação' }}
+              @if (row.submittedForReviewAtUtc) {
+                · enviado {{ row.submittedForReviewAtUtc | date: 'dd/MM/yyyy HH:mm' }}
+              }
+            </small>
+            <small>
+              {{ dateRange(row) || 'Sem data' }}
+              @if (row.venueName || row.city) {
+                · {{ row.venueName || row.city }}{{ row.city && row.state ? '/' + row.state : '' }}
+              }
+            </small>
+          </div>
+          <div class="queue-actions">
+            <a mat-stroked-button [routerLink]="eventPath(row.id)">Abrir</a>
+            <a mat-stroked-button [routerLink]="previewPath(row.id)">Prévia</a>
+            <button
+              mat-flat-button
+              color="primary"
+              type="button"
+              (click)="approve(row)"
+              [disabled]="busyId() === row.id"
+            >
+              {{ busyId() === row.id && rejectingId() !== row.id ? 'Aprovando…' : 'Aprovar' }}
+            </button>
+            <button
+              mat-stroked-button
+              color="warn"
+              type="button"
+              (click)="startReject(row.id)"
+              [disabled]="busyId() === row.id"
+            >
+              Recusar
+            </button>
+          </div>
+          @if (rejectingId() === row.id) {
+            <div class="reject-box">
+              <label [for]="'reason-' + row.id">Motivo da recusa</label>
+              <textarea
+                [id]="'reason-' + row.id"
+                rows="3"
+                [value]="rejectReason()"
+                (input)="rejectReason.set(($any($event.target).value))"
+                placeholder="Explique o que o organizador precisa corrigir"
+              ></textarea>
+              <div class="reject-actions">
+                <button mat-button type="button" (click)="cancelReject()">Cancelar</button>
+                <button
+                  mat-flat-button
+                  color="warn"
+                  type="button"
+                  (click)="confirmReject(row)"
+                  [disabled]="busyId() === row.id"
+                >
+                  {{ busyId() === row.id ? 'Recusando…' : 'Confirmar recusa' }}
+                </button>
+              </div>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

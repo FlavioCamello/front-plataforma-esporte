@@ -1,5 +1,6 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { Subscription, debounceTime, firstValueFrom } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { EventsApiService } from '../../../../core/events/events-api.service';
 import { EventDetail } from '../../../../core/models/event.model';
@@ -45,10 +47,16 @@ export class EventRegistrationsComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly eventsApi = inject(EventsApiService);
   private readonly registrationsApi = inject(RegistrationsApiService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+  private readonly document = inject(DOCUMENT);
+  private readonly platformId = inject(PLATFORM_ID);
 
   readonly homeRoute = USER_HOME_ROUTE;
-  readonly myEventsRoute = `${USER_HOME_ROUTE}/eventos`;
+  readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
+  readonly myEventsRoute = computed(() =>
+    this.isAdmin() ? `${USER_HOME_ROUTE}/admin/eventos` : `${USER_HOME_ROUTE}/eventos`
+  );
   readonly displayedColumns = [
     'athleteName',
     'status',
@@ -63,6 +71,7 @@ export class EventRegistrationsComponent implements OnInit, OnDestroy {
   ];
 
   readonly loading = signal(true);
+  readonly exporting = signal<'csv' | 'pdf' | null>(null);
   readonly errorMessage = signal<string | null>(null);
   readonly event = signal<EventDetail | null>(null);
   readonly items = signal<EventRegistrationDto[]>([]);
@@ -117,6 +126,32 @@ export class EventRegistrationsComponent implements OnInit, OnDestroy {
     return !!(v.q.trim() || v.proofId || v.categoryId || v.status);
   }
 
+  async exportList(format: 'csv' | 'pdf'): Promise<void> {
+    if (!this.eventId || this.exporting()) {
+      return;
+    }
+
+    this.exporting.set(format);
+    this.errorMessage.set(null);
+    const v = this.filters.getRawValue();
+
+    try {
+      const response = await firstValueFrom(
+        this.registrationsApi.exportByEvent(this.eventId, format, {
+          q: v.q.trim() || null,
+          proofId: v.proofId || null,
+          categoryId: v.categoryId || null,
+          status: v.status || null,
+        })
+      );
+      this.downloadExport(response, format);
+    } catch (error) {
+      this.errorMessage.set(await this.exportErrorMessage(error));
+    } finally {
+      this.exporting.set(null);
+    }
+  }
+
   private async bootstrap(): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -165,4 +200,52 @@ export class EventRegistrationsComponent implements OnInit, OnDestroy {
       this.loading.set(false);
     }
   }
+
+  private downloadExport(response: HttpResponse<Blob>, format: 'csv' | 'pdf'): void {
+    if (!isPlatformBrowser(this.platformId) || !response.body) {
+      return;
+    }
+
+    const fallback = `inscritos-${this.event()?.slug || 'evento'}.${format}`;
+    const fileName = fileNameFromDisposition(response.headers.get('Content-Disposition')) || fallback;
+    const url = URL.createObjectURL(response.body);
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private async exportErrorMessage(error: unknown): Promise<string> {
+    if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+      try {
+        const text = await error.error.text();
+        const problem = JSON.parse(text) as { detail?: string };
+        if (problem.detail?.trim()) {
+          return problem.detail.trim();
+        }
+      } catch {
+        // segue o mapeamento padrão
+      }
+    }
+
+    try {
+      mapAuthHttpError(error, 'Não foi possível exportar os inscritos.');
+    } catch (mapped) {
+      return getAuthErrorMessage(mapped);
+    }
+    return 'Não foi possível exportar os inscritos.';
+  }
+}
+
+function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const utf = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf?.[1]) {
+    return decodeURIComponent(utf[1]);
+  }
+  const ascii = /filename="?([^";]+)"?/i.exec(header);
+  return ascii?.[1] ?? null;
 }

@@ -1,4 +1,4 @@
-export type EventStatus = 'Draft' | 'Published' | 'Closed' | 'Cancelled';
+export type EventStatus = 'Draft' | 'PendingReview' | 'Published' | 'Closed' | 'Cancelled';
 export type SportType =
   | 'Running'
   | 'Trail'
@@ -207,6 +207,8 @@ export interface EventDetail {
   modules: EventModules;
   status: EventStatus;
   publishedAt?: string | null;
+  submittedForReviewAt?: string | null;
+  reviewRejectionReason?: string | null;
   createdAtUtc: string;
   updatedAtUtc?: string | null;
   customSections?: Array<EventCustomSectionInput & { id: string }> | null;

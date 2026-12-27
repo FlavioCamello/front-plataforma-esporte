@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { environment } from '../../../../../environments/environment';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { formatEventDateRange } from '../../../../core/events/event-date-range';
 import { EventsApiService } from '../../../../core/events/events-api.service';
@@ -44,6 +45,7 @@ interface CategoryPriceRow {
 export class EventReviewComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly eventsApi = inject(EventsApiService);
+  private readonly auth = inject(AuthService);
   private readonly doc = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -65,9 +67,10 @@ export class EventReviewComponent implements OnInit {
   readonly status = computed(() => this.event()?.status ?? 'Draft');
   readonly statusLabel = computed(() => EVENT_STATUS_LABELS[this.status()]);
   readonly canEditLink = computed(() => this.status() !== 'Cancelled');
-  readonly showPublish = computed(
-    () => this.status() === 'Draft' || this.status() === 'Published'
-  );
+  readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
+  readonly showPublish = computed(() => !this.isAdmin() && this.status() === 'Draft');
+  readonly showPendingReview = computed(() => this.status() === 'PendingReview');
+  readonly rejectionReason = computed(() => this.event()?.reviewRejectionReason?.trim() || '');
 
   readonly pending = computed<PendingSection[]>(() => {
     const sections = this.readiness()?.sections ?? [];
@@ -189,7 +192,7 @@ export class EventReviewComponent implements OnInit {
       const updated = await firstValueFrom(this.eventsApi.publish(this.eventId)).catch((err) =>
         mapPublishHttpError(err)
       );
-      this.successMessage.set(`"${updated.name}" publicado com sucesso.`);
+      this.successMessage.set(`"${updated.name}" enviado para análise. A vitrine só abre depois da aprovação.`);
       await this.load();
     } catch (error) {
       if (error instanceof PublishValidationError) {

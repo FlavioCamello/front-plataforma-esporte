@@ -51,6 +51,11 @@
   color: #8a6d00;
 }
 
+.status[data-status='PendingReview'] {
+  background: #e3f2fd;
+  color: #0d47a1;
+}
+
 .status[data-status='Published'] {
   background: #e6f5f2;
   color: var(--brand-teal-dark);
@@ -125,6 +130,32 @@
 .hint {
   color: rgba(0, 0, 0, 0.6);
   font-size: 0.875rem;
+}
+
+.reject-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+
+  label {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 4.5rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+    border-radius: 8px;
+    font: inherit;
+  }
+
+  button {
+    align-self: flex-start;
+  }
 }
 
 .hint.tight {

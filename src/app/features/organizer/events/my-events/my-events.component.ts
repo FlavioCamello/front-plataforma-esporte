@@ -54,6 +54,7 @@ export class MyEventsComponent implements OnInit {
   readonly statusOptions: Array<{ value: EventStatus | ''; label: string }> = [
     { value: '', label: 'Todos' },
     { value: 'Draft', label: 'Rascunho' },
+    { value: 'PendingReview', label: 'Em análise' },
     { value: 'Published', label: 'Publicado' },
     { value: 'Closed', label: 'Encerrado' },
     { value: 'Cancelled', label: 'Cancelado' },
@@ -81,7 +82,7 @@ export class MyEventsComponent implements OnInit {
   }
 
   canCancel(status: EventStatus): boolean {
-    return status === 'Draft' || status === 'Published' || status === 'Closed';
+    return status === 'Draft' || status === 'PendingReview' || status === 'Published' || status === 'Closed';
   }
 
   isBusy(id: string): boolean {

@@ -18,7 +18,12 @@
       <span class="status" [attr.data-status]="status()">{{ statusLabel() }}</span>
     </div>
     <h1>Revisão e publicação</h1>
-    <p class="hint">Confira tudo antes de abrir as inscrições. Os avisos não impedem publicar.</p>
+    <p class="hint">Confira tudo antes de enviar para análise. Os avisos não impedem o envio.</p>
+    @if (showPendingReview()) {
+      <p class="hint">Evento em análise. Ele fica fora da vitrine até o admin aprovar.</p>
+    } @else if (rejectionReason()) {
+      <p class="warn">Recusado: {{ rejectionReason() }} Corrija e envie de novo para análise.</p>
+    }
 
     @if (errorMessage()) {
       <p class="error" role="alert">{{ errorMessage() }}</p>
@@ -28,7 +33,7 @@
     }
     @if (publishErrors().length > 0) {
       <div class="error" role="alert">
-        <strong>Não foi possível publicar. Corrija os itens:</strong>
+        <strong>Não foi possível enviar para análise. Corrija os itens:</strong>
         <ul>
           @for (msg of publishErrors(); track msg) {
             <li>{{ msg }}</li>
@@ -52,13 +57,13 @@
         >
           <mat-icon>publish</mat-icon>
           {{
-            publishing() ? 'Publicando…' : status() === 'Published' ? 'Republicar' : 'Publicar'
+            publishing() ? 'Enviando…' : 'Enviar para análise'
           }}
         </button>
       }
     </div>
     @if (showPublish() && !readiness()?.canPublish) {
-      <p class="hint tight">Resolva as pendências abaixo para liberar a publicação.</p>
+      <p class="hint tight">Resolva as pendências abaixo para enviar para análise.</p>
     }
   </header>
 

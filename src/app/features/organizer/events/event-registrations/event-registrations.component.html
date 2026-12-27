@@ -1,14 +1,35 @@
 <div class="page">
   <header class="page-head">
     <div>
-      <a mat-button [routerLink]="myEventsRoute">
+      <a mat-button [routerLink]="myEventsRoute()">
         <mat-icon>arrow_back</mat-icon>
-        Meus eventos
+        {{ isAdmin() ? 'Todos os eventos' : 'Meus eventos' }}
       </a>
       <h1>Inscritos</h1>
       @if (event(); as ev) {
         <p class="subtitle">{{ ev.name }}</p>
       }
+    </div>
+    <div class="export-actions">
+      <button
+        mat-stroked-button
+        type="button"
+        (click)="exportList('csv')"
+        [disabled]="!!exporting() || loading()"
+      >
+        <mat-icon>table_view</mat-icon>
+        {{ exporting() === 'csv' ? 'Exportando…' : 'Exportar CSV' }}
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="exportList('pdf')"
+        [disabled]="!!exporting() || loading()"
+      >
+        <mat-icon>picture_as_pdf</mat-icon>
+        {{ exporting() === 'pdf' ? 'Exportando…' : 'Exportar PDF' }}
+      </button>
     </div>
   </header>
 
@@ -88,6 +109,11 @@
           <button mat-stroked-button type="button" (click)="clearFilters()">Limpar</button>
         }
       </form>
+
+      <p class="export-hint">
+        A exportação usa os filtros desta tela. Sem filtro de status, saem só as confirmadas —
+        lista para marcar kit e presença no evento.
+      </p>
 
       @if (loading()) {
         <p class="muted">Carregando inscritos…</p>

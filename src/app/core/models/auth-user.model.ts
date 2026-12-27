@@ -1,4 +1,4 @@
-export type AccountType = 'Athlete' | 'Organizer';
+export type AccountType = 'Athlete' | 'Organizer' | 'Admin';
 export type DocumentType = 'Cpf' | 'Cnpj' | 'Foreign';
 
 export interface AuthUser {

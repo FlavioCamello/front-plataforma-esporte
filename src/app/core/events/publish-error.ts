@@ -25,13 +25,13 @@ export function mapPublishHttpError(error: unknown): never {
 
     if (errors.length > 0) {
       throw new PublishValidationError(
-        problem?.detail?.trim() || 'Evento não pode ser publicado. Corrija os itens indicados.',
+        problem?.detail?.trim() || 'Evento não pode ser enviado para análise. Corrija os itens indicados.',
         errors
       );
     }
   }
 
-  mapAuthHttpError(error, 'Não foi possível publicar o evento.');
+  mapAuthHttpError(error, 'Não foi possível enviar o evento para análise.');
 }
 
 export function getPublishErrorMessage(error: unknown): string {

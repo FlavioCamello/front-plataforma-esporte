@@ -6,8 +6,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { environment } from '../../../../../environments/environment';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { formatEventDateRange } from '../../../../core/events/event-date-range';
+import { AdminApiService } from '../../../../core/admin/admin-api.service';
 import { EventsApiService } from '../../../../core/events/events-api.service';
 import {
   PublishValidationError,
@@ -38,15 +40,22 @@ interface SectionCard extends EventSectionMeta {
 export class EventDashboardComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly eventsApi = inject(EventsApiService);
+  private readonly adminApi = inject(AdminApiService);
+  private readonly auth = inject(AuthService);
   private readonly doc = inject(DOCUMENT);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   readonly eventId = this.route.snapshot.paramMap.get('id') ?? '';
   readonly basePath = `${USER_HOME_ROUTE}/eventos/${this.eventId}`;
-  readonly listPath = `${USER_HOME_ROUTE}/eventos`;
+  readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
+  readonly listPath = computed(() =>
+    this.isAdmin() ? `${USER_HOME_ROUTE}/admin/eventos` : `${USER_HOME_ROUTE}/eventos`
+  );
 
   readonly loading = signal(true);
   readonly publishing = signal(false);
+  readonly reviewing = signal(false);
+  readonly rejectReason = signal('');
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly shareMessage = signal<string | null>(null);
@@ -58,10 +67,16 @@ export class EventDashboardComponent implements OnInit {
   readonly statusLabel = computed(() => EVENT_STATUS_LABELS[this.status()]);
   readonly isCancelled = computed(() => this.status() === 'Cancelled');
   readonly isClosed = computed(() => this.status() === 'Closed');
-  readonly showPublish = computed(
-    () => this.status() === 'Draft' || this.status() === 'Published'
+  readonly showPublish = computed(() => !this.isAdmin() && this.status() === 'Draft');
+  readonly showPendingReview = computed(() => this.status() === 'PendingReview');
+  readonly showAdminReview = computed(() => this.isAdmin() && this.status() === 'PendingReview');
+  readonly rejectionReason = computed(() => this.event()?.reviewRejectionReason?.trim() || '');
+  readonly showRegistrations = computed(
+    () =>
+      this.status() === 'Published' ||
+      this.status() === 'Closed' ||
+      (this.status() === 'PendingReview' && !!this.event()?.publishedAt)
   );
-  readonly showRegistrations = computed(() => this.status() !== 'Draft');
   readonly showPublicPage = computed(
     () => this.status() === 'Published' || this.status() === 'Closed'
   );
@@ -186,7 +201,7 @@ export class EventDashboardComponent implements OnInit {
       const updated = await firstValueFrom(this.eventsApi.publish(this.eventId)).catch((err) =>
         mapPublishHttpError(err)
       );
-      this.successMessage.set(`"${updated.name}" publicado com sucesso.`);
+      this.successMessage.set(`"${updated.name}" enviado para análise. A vitrine só abre depois da aprovação.`);
       await this.load();
     } catch (error) {
       if (error instanceof PublishValidationError) {
@@ -197,6 +212,52 @@ export class EventDashboardComponent implements OnInit {
       }
     } finally {
       this.publishing.set(false);
+    }
+  }
+
+  async approve(): Promise<void> {
+    if (this.reviewing()) {
+      return;
+    }
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.reviewing.set(true);
+    try {
+      const updated = await firstValueFrom(this.adminApi.approveEvent(this.eventId)).catch((err) =>
+        mapAuthHttpError(err, 'Não foi possível aprovar o evento.')
+      );
+      this.successMessage.set(`"${updated.name}" aprovado e publicado.`);
+      await this.load();
+    } catch (error) {
+      this.errorMessage.set(getAuthErrorMessage(error));
+    } finally {
+      this.reviewing.set(false);
+    }
+  }
+
+  async reject(): Promise<void> {
+    const reason = this.rejectReason().trim();
+    if (this.reviewing()) {
+      return;
+    }
+    if (!reason) {
+      this.errorMessage.set('Informe o motivo da recusa.');
+      return;
+    }
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.reviewing.set(true);
+    try {
+      const updated = await firstValueFrom(this.adminApi.rejectEvent(this.eventId, reason)).catch((err) =>
+        mapAuthHttpError(err, 'Não foi possível recusar o evento.')
+      );
+      this.successMessage.set(`"${updated.name}" recusado e devolvido ao rascunho.`);
+      this.rejectReason.set('');
+      await this.load();
+    } catch (error) {
+      this.errorMessage.set(getAuthErrorMessage(error));
+    } finally {
+      this.reviewing.set(false);
     }
   }
 

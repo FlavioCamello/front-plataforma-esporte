@@ -40,8 +40,12 @@ export class OrganizerShellComponent {
   readonly myRegistrationsRoute = `${USER_HOME_ROUTE}/inscricoes`;
   readonly createEventRoute = `${USER_HOME_ROUTE}/eventos/novo`;
   readonly myAccountRoute = `${USER_HOME_ROUTE}/meus-dados`;
+  readonly adminEventsRoute = `${USER_HOME_ROUTE}/admin/eventos`;
+  readonly adminApprovalsRoute = `${USER_HOME_ROUTE}/admin/aprovacoes`;
+  readonly adminFinanceRoute = `${USER_HOME_ROUTE}/admin/financeiro`;
 
   readonly isOrganizer = computed(() => this.auth.currentUser()?.accountType === 'Organizer');
+  readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
 
   private readonly url = toSignal(
     this.router.events.pipe(

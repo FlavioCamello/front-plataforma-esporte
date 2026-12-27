@@ -5,6 +5,10 @@
 }
 
 .page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
   h1 {
     margin: 0.25rem 0 0;
     font-family: var(--brand-font-title);
@@ -15,6 +19,24 @@
     margin: 0.25rem 0 0;
     color: rgba(19, 32, 51, 0.65);
   }
+
+  @media (min-width: 720px) {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+}
+
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.export-hint {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  color: rgba(19, 32, 51, 0.65);
 }
 
 .error {

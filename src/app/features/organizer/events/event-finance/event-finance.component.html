@@ -58,6 +58,105 @@
       </article>
     </section>
 
+    @if (payout(); as p) {
+      <section class="payout" aria-label="Saque">
+        <div class="payout-head">
+          <h2>
+            <mat-icon>account_balance_wallet</mat-icon>
+            Saque
+          </h2>
+          <p>
+            Pix entra no disponível na hora. Cartão fica {{ p.cardHoldDays }} dias com a plataforma
+            antes de poder ser resgatado.
+          </p>
+        </div>
+
+        <div class="payout-cards">
+          <article class="card card--available">
+            <span class="card-label">
+              <mat-icon>payments</mat-icon>
+              Disponível
+            </span>
+            <strong class="card-value">{{ p.availableAmount | currency: 'BRL' }}</strong>
+            <span class="card-meta">Pix e cartão já liberado</span>
+          </article>
+          <article class="card">
+            <span class="card-label">
+              <mat-icon>lock_clock</mat-icon>
+              Cartão retido
+            </span>
+            <strong class="card-value">{{ p.heldCardAmount | currency: 'BRL' }}</strong>
+            <span class="card-meta">libera após {{ p.cardHoldDays }} dias</span>
+          </article>
+          <article class="card">
+            <span class="card-label">
+              <mat-icon>outbox</mat-icon>
+              Já solicitado
+            </span>
+            <strong class="card-value">{{ p.requestedAmount | currency: 'BRL' }}</strong>
+            <span class="card-meta">aguardando repasse</span>
+          </article>
+        </div>
+
+        @if (successMessage()) {
+          <p class="success" role="status">{{ successMessage() }}</p>
+        }
+
+        @if (!isAdmin()) {
+        <form class="withdraw-form" [formGroup]="withdrawForm" (ngSubmit)="submitWithdrawal()">
+          <mat-form-field appearance="outline">
+            <mat-label>Valor do saque</mat-label>
+            <input
+              matInput
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="R$ 0,00"
+              formControlName="amount"
+              (input)="onAmountInput($event)"
+              [attr.aria-describedby]="'withdraw-max'"
+            />
+            <mat-hint id="withdraw-max">
+              Máximo: {{ p.availableAmount | currency: 'BRL' }}
+            </mat-hint>
+          </mat-form-field>
+          <div class="withdraw-actions">
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="fillMax()"
+              [disabled]="!canWithdraw() || submitting()"
+            >
+              Usar máximo
+            </button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="!canWithdraw() || submitting()"
+            >
+              {{ submitting() ? 'Enviando…' : 'Solicitar saque' }}
+            </button>
+          </div>
+        </form>
+        }
+
+        @if (p.requests.length > 0) {
+          <ul class="withdraw-history">
+            @for (item of p.requests; track item.id) {
+              <li>
+                <strong>{{ item.amount | currency: 'BRL' }}</strong>
+                <span>{{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
+                @if (item.status === 'Paid') {
+                  <span>Pago</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+
     @if (isEmpty()) {
       <p class="empty">Nenhuma inscrição ainda. Os números aparecem aqui assim que os atletas se inscreverem.</p>
     } @else {

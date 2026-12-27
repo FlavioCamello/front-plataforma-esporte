@@ -71,6 +71,7 @@ export const EVENT_SECTIONS: EventSectionMeta[] = [
 
 export const EVENT_STATUS_LABELS: Record<EventStatus, string> = {
   Draft: 'Rascunho',
+  PendingReview: 'Em análise',
   Published: 'Publicado',
   Closed: 'Encerrado',
   Cancelled: 'Cancelado',

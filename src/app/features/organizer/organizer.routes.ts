@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
 
+import { adminGuard } from '../../core/guards/admin.guard';
 import { authGuard } from '../../core/guards/auth.guard';
-import { organizerGuard } from '../../core/guards/organizer.guard';
+import { organizerGuard, organizerOnlyGuard } from '../../core/guards/organizer.guard';
 import { CreateEventComponent } from './events/create-event/create-event.component';
 import { EventDashboardComponent } from './events/event-dashboard/event-dashboard.component';
 import { EventProofsComponent } from './events/event-proofs/event-proofs.component';
@@ -49,14 +50,34 @@ export const ORGANIZER_ROUTES: Routes = [
           ),
       },
       {
+        path: 'admin/eventos',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('../admin/admin-events/admin-events.component').then((m) => m.AdminEventsComponent),
+      },
+      {
+        path: 'admin/financeiro',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('../admin/admin-finance/admin-finance.component').then((m) => m.AdminFinanceComponent),
+      },
+      {
+        path: 'admin/aprovacoes',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('../admin/admin-approvals/admin-approvals.component').then(
+            (m) => m.AdminApprovalsComponent
+          ),
+      },
+      {
         path: 'eventos',
         pathMatch: 'full',
-        canActivate: [organizerGuard],
+        canActivate: [organizerOnlyGuard],
         component: MyEventsComponent,
       },
       {
         path: 'eventos/novo',
-        canActivate: [organizerGuard],
+        canActivate: [organizerOnlyGuard],
         component: CreateEventComponent,
       },
       {

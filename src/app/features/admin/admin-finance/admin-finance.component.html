@@ -1,0 +1,129 @@
+<div class="page">
+  <header class="page-head">
+    <h1>Financeiro da plataforma</h1>
+    <p class="subtitle">Recebimentos, taxas e saques dos organizadores.</p>
+  </header>
+
+  @if (errorMessage()) {
+    <p class="error" role="alert">{{ errorMessage() }}</p>
+  }
+  @if (successMessage()) {
+    <p class="success" role="status">{{ successMessage() }}</p>
+  }
+
+  @if (loading()) {
+    <p class="muted">Carregando…</p>
+  }
+
+  @if (!loading() && finance(); as f) {
+    <section class="cards" aria-label="Totais da plataforma">
+      <article class="card card--hero">
+        <span class="card-label">
+          <mat-icon>payments</mat-icon>
+          Recebido
+        </span>
+        <strong class="card-value">{{ f.receivedAmount | currency: 'BRL' }}</strong>
+        <span class="card-meta">inscrições + taxas cobradas dos atletas</span>
+      </article>
+
+      <article class="card">
+        <span class="card-label">
+          <mat-icon>savings</mat-icon>
+          Taxas da plataforma
+        </span>
+        <strong class="card-value">{{ f.platformFeeAmount | currency: 'BRL' }}</strong>
+        <span class="card-meta">conveniência e forma de pagamento</span>
+      </article>
+
+      <article class="card">
+        <span class="card-label">
+          <mat-icon>account_balance</mat-icon>
+          Organizadores
+        </span>
+        <strong class="card-value">{{ f.organizerAmount | currency: 'BRL' }}</strong>
+        <span class="card-meta">valor das inscrições confirmadas</span>
+      </article>
+
+      <article class="card card--pending">
+        <span class="card-label">
+          <mat-icon>outbox</mat-icon>
+          Saques pendentes
+        </span>
+        <strong class="card-value">{{ f.withdrawalsRequestedAmount | currency: 'BRL' }}</strong>
+        <span class="card-meta">{{ pendingWithdrawals().length }} pedido(s) aguardando repasse</span>
+      </article>
+    </section>
+
+    <section class="block" aria-label="Por evento">
+      <h2>Por evento</h2>
+      @if (f.events.length === 0) {
+        <p class="muted">Nenhum evento cadastrado.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Evento</th>
+                <th>Recebido</th>
+                <th>Taxas</th>
+                <th>Organizador</th>
+                <th>Saques</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of f.events; track row.eventId) {
+                <tr>
+                  <td>
+                    <a [routerLink]="eventPath(row.eventId)">{{ row.eventName }}</a>
+                    <small>{{ row.organizerName }} · {{ row.confirmedCount }} pagas</small>
+                  </td>
+                  <td>{{ row.receivedAmount | currency: 'BRL' }}</td>
+                  <td>{{ row.platformFeeAmount | currency: 'BRL' }}</td>
+                  <td>{{ row.organizerAmount | currency: 'BRL' }}</td>
+                  <td>
+                    {{ row.withdrawalsRequestedAmount | currency: 'BRL' }}
+                    <small>pagos {{ row.withdrawalsPaidAmount | currency: 'BRL' }}</small>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="block" aria-label="Solicitações de saque">
+      <h2>Solicitações de saque</h2>
+      @if (withdrawals().length === 0) {
+        <p class="muted">Nenhuma solicitação de saque até agora.</p>
+      } @else {
+        <ul class="withdrawals">
+          @for (item of withdrawals(); track item.id) {
+            <li>
+              <div>
+                <strong>{{ item.amount | currency: 'BRL' }}</strong>
+                <span>{{ item.eventName }}</span>
+                <small>{{ item.organizerName }} · {{ item.organizerEmail }}</small>
+                <small>{{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</small>
+              </div>
+              <div class="withdraw-actions">
+                <span class="chip" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
+                @if (item.status === 'Requested') {
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="button"
+                    (click)="markPaid(item)"
+                    [disabled]="payingId() === item.id"
+                  >
+                    {{ payingId() === item.id ? 'Salvando…' : 'Marcar como pago' }}
+                  </button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</div>

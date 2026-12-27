@@ -21,7 +21,35 @@
       </a>
 
       @if (auth.isAuthenticated()) {
-        @if (isOrganizer()) {
+        @if (isAdmin()) {
+          <a
+            mat-list-item
+            [routerLink]="adminEventsRoute"
+            routerLinkActive="active"
+            (click)="closeSidenav()"
+          >
+            <mat-icon matListItemIcon>event</mat-icon>
+            <span matListItemTitle>Todos os eventos</span>
+          </a>
+          <a
+            mat-list-item
+            [routerLink]="adminApprovalsRoute"
+            routerLinkActive="active"
+            (click)="closeSidenav()"
+          >
+            <mat-icon matListItemIcon>fact_check</mat-icon>
+            <span matListItemTitle>Aprovações</span>
+          </a>
+          <a
+            mat-list-item
+            [routerLink]="adminFinanceRoute"
+            routerLinkActive="active"
+            (click)="closeSidenav()"
+          >
+            <mat-icon matListItemIcon>account_balance</mat-icon>
+            <span matListItemTitle>Financeiro</span>
+          </a>
+        } @else if (isOrganizer()) {
           <a
             mat-list-item
             [routerLink]="myEventsRoute"

@@ -193,6 +193,26 @@ export interface EventFinanceDto {
   byCategory: FinanceBreakdownDto[];
 }
 
+/** UC-58 — pedido de saque do organizador. */
+export interface WithdrawalRequestDto {
+  id: string;
+  amount: number;
+  status: string;
+  requestedAtUtc: string;
+}
+
+/** UC-58 — saldo disponível para saque do evento. */
+export interface EventPayoutDto {
+  availableAmount: number;
+  heldCardAmount: number;
+  requestedAmount: number;
+  paidAmount: number;
+  pixReleasedAmount: number;
+  cardReleasedAmount: number;
+  cardHoldDays: number;
+  requests: WithdrawalRequestDto[];
+}
+
 export interface ListEventRegistrationsParams {
   proofId?: string | null;
   categoryId?: string | null;

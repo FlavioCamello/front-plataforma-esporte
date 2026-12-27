@@ -1,14 +1,22 @@
-import { CurrencyPipe } from '@angular/common';
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { firstValueFrom } from 'rxjs';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { EventsApiService } from '../../../../core/events/events-api.service';
 import { EventDetail } from '../../../../core/models/event.model';
-import { EventFinanceDto, FinanceBreakdownDto } from '../../../../core/models/registration.model';
+import {
+  EventFinanceDto,
+  EventPayoutDto,
+  FinanceBreakdownDto,
+} from '../../../../core/models/registration.model';
 import { RegistrationsApiService } from '../../../../core/registrations/registrations-api.service';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
 
@@ -22,7 +30,16 @@ interface FinanceSection {
 @Component({
   selector: 'app-event-finance',
   standalone: true,
-  imports: [RouterLink, CurrencyPipe, MatButtonModule, MatIconModule],
+  imports: [
+    RouterLink,
+    CurrencyPipe,
+    DatePipe,
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+  ],
   templateUrl: './event-finance.component.html',
   styleUrl: './event-finance.component.scss',
 })
@@ -30,18 +47,32 @@ export class EventFinanceComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly eventsApi = inject(EventsApiService);
   private readonly registrationsApi = inject(RegistrationsApiService);
+  private readonly auth = inject(AuthService);
+  private readonly fb = inject(FormBuilder);
+
+  readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly successMessage = signal<string | null>(null);
+  readonly submitting = signal(false);
   readonly event = signal<EventDetail | null>(null);
   readonly finance = signal<EventFinanceDto | null>(null);
+  readonly payout = signal<EventPayoutDto | null>(null);
+
+  readonly withdrawForm = this.fb.nonNullable.group({
+    amount: ['', [Validators.required]],
+  });
 
   eventPath = `${USER_HOME_ROUTE}/eventos`;
+  private eventId = '';
 
   readonly isEmpty = computed(() => {
     const f = this.finance();
     return !!f && f.confirmedCount === 0 && f.pendingCount === 0;
   });
+
+  readonly canWithdraw = computed(() => (this.payout()?.availableAmount ?? 0) > 0);
 
   readonly sections = computed<FinanceSection[]>(() => {
     const f = this.finance();
@@ -57,6 +88,7 @@ export class EventFinanceComponent implements OnInit {
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') ?? '';
+    this.eventId = id;
     this.eventPath = `${USER_HOME_ROUTE}/eventos/${id}`;
     void this.load(id);
   }
@@ -80,20 +112,82 @@ export class EventFinanceComponent implements OnInit {
     return total > 0 ? (confirmed / total) * 100 : 0;
   }
 
+  fillMax(): void {
+    const max = this.payout()?.availableAmount ?? 0;
+    this.withdrawForm.controls.amount.setValue(max > 0 ? this.formatBrl(max) : '');
+  }
+
+  onAmountInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    const formatted = digits ? this.formatBrl(Number(digits) / 100) : '';
+    this.withdrawForm.controls.amount.setValue(formatted, { emitEvent: false });
+    input.value = formatted;
+  }
+
+  async submitWithdrawal(): Promise<void> {
+    this.successMessage.set(null);
+    this.errorMessage.set(null);
+
+    const payout = this.payout();
+    const amount = this.parseBrl(this.withdrawForm.controls.amount.value);
+
+    if (!payout || !Number.isFinite(amount) || amount <= 0) {
+      this.errorMessage.set('Informe o valor que deseja sacar.');
+      return;
+    }
+    if (amount > payout.availableAmount) {
+      this.errorMessage.set('O valor não pode ser maior que o disponível para saque.');
+      return;
+    }
+
+    this.submitting.set(true);
+    try {
+      const updated = await firstValueFrom(
+        this.registrationsApi.requestWithdrawal(this.eventId, amount)
+      ).catch((err) => mapAuthHttpError(err, 'Não foi possível solicitar o saque.'));
+      this.payout.set(updated);
+      this.withdrawForm.reset({ amount: '' });
+      this.withdrawForm.markAsPristine();
+      this.withdrawForm.markAsUntouched();
+      this.successMessage.set('Pedido de saque enviado. A plataforma vai analisar o repasse.');
+    } catch (error) {
+      this.errorMessage.set(getAuthErrorMessage(error));
+    } finally {
+      this.submitting.set(false);
+    }
+  }
+
+  private formatBrl(amount: number): string {
+    return amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  private parseBrl(masked: string): number {
+    const digits = masked.replace(/\D/g, '');
+    if (!digits) {
+      return NaN;
+    }
+    return Number(digits) / 100;
+  }
+
   private async load(id: string): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const [detail, finance] = await Promise.all([
+      const [detail, finance, payout] = await Promise.all([
         firstValueFrom(this.eventsApi.getById(id)).catch((err) =>
           mapAuthHttpError(err, 'Evento não encontrado.')
         ),
         firstValueFrom(this.registrationsApi.getFinance(id)).catch((err) =>
           mapAuthHttpError(err, 'Não foi possível carregar o financeiro.')
         ),
+        firstValueFrom(this.registrationsApi.getPayout(id)).catch((err) =>
+          mapAuthHttpError(err, 'Não foi possível carregar o saldo de saque.')
+        ),
       ]);
       this.event.set(detail);
       this.finance.set(finance);
+      this.payout.set(payout);
     } catch (error) {
       this.errorMessage.set(getAuthErrorMessage(error));
     } finally {

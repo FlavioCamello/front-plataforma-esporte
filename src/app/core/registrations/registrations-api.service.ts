@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -8,6 +8,7 @@ import {
   BrickConfig,
   CreateRegistrationRequest,
   EventFinanceDto,
+  EventPayoutDto,
   PayRegistrationRequest,
   PayRegistrationResponse,
   RegistrationCheckout,
@@ -79,10 +80,52 @@ export class RegistrationsApiService {
     );
   }
 
+  /** UC-57 — exporta inscritos em CSV ou PDF (organizador dono). */
+  exportByEvent(
+    eventId: string,
+    format: 'csv' | 'pdf',
+    params: ListEventRegistrationsParams = {}
+  ): Observable<HttpResponse<Blob>> {
+    let httpParams = new HttpParams().set('format', format);
+    if (params.proofId) {
+      httpParams = httpParams.set('proofId', params.proofId);
+    }
+    if (params.categoryId) {
+      httpParams = httpParams.set('categoryId', params.categoryId);
+    }
+    if (params.status) {
+      httpParams = httpParams.set('status', String(params.status));
+    }
+    if (params.q) {
+      httpParams = httpParams.set('q', params.q);
+    }
+
+    return this.http.get(`${this.baseUrl}${environment.eventsPath}/${eventId}/registrations/export`, {
+      params: httpParams,
+      observe: 'response',
+      responseType: 'blob',
+    });
+  }
+
   /** UC-52 — resumo financeiro do evento (organizador dono). */
   getFinance(eventId: string): Observable<EventFinanceDto> {
     return this.http.get<EventFinanceDto>(
       `${this.baseUrl}${environment.eventsPath}/${eventId}/finance`
+    );
+  }
+
+  /** UC-58 — saldo disponível para saque (organizador dono). */
+  getPayout(eventId: string): Observable<EventPayoutDto> {
+    return this.http.get<EventPayoutDto>(
+      `${this.baseUrl}${environment.eventsPath}/${eventId}/payout`
+    );
+  }
+
+  /** UC-58 — solicita saque do valor disponível. */
+  requestWithdrawal(eventId: string, amount: number): Observable<EventPayoutDto> {
+    return this.http.post<EventPayoutDto>(
+      `${this.baseUrl}${environment.eventsPath}/${eventId}/withdrawals`,
+      { amount }
     );
   }
 

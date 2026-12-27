@@ -5,12 +5,12 @@
 } @else if (!event()) {
   <section class="panel">
     <p class="error" role="alert">{{ errorMessage() }}</p>
-    <a mat-button [routerLink]="listPath">Voltar aos meus eventos</a>
+    <a mat-button [routerLink]="listPath()">{{ isAdmin() ? 'Voltar aos eventos' : 'Voltar aos meus eventos' }}</a>
   </section>
 } @else {
-  <a mat-button class="back-link" [routerLink]="listPath">
+  <a mat-button class="back-link" [routerLink]="listPath()">
     <mat-icon>arrow_back</mat-icon>
-    Meus eventos
+    {{ isAdmin() ? 'Todos os eventos' : 'Meus eventos' }}
   </a>
 
   <header class="panel header">
@@ -22,7 +22,15 @@
     </div>
     <h1>{{ event()?.name }}</h1>
 
-    @if (isCancelled()) {
+    @if (isAdmin() && showPendingReview()) {
+      <p class="hint">Evento aguardando aprovação. Confira a prévia e aprove ou recuse.</p>
+    } @else if (isAdmin()) {
+      <p class="hint">Consulta administrativa — este painel é somente leitura.</p>
+    } @else if (showPendingReview()) {
+      <p class="hint">Evento em análise. Ele fica fora da vitrine até o admin aprovar.</p>
+    } @else if (rejectionReason()) {
+      <p class="warn">Recusado: {{ rejectionReason() }} Corrija e envie de novo para análise.</p>
+    } @else if (isCancelled()) {
       <p class="warn">Evento cancelado — o painel fica somente para consulta.</p>
     } @else if (isClosed()) {
       <p class="hint">Inscrições encerradas — algumas seções não podem mais ser alteradas.</p>
@@ -54,7 +62,7 @@
     }
     @if (publishErrors().length > 0) {
       <div class="error" role="alert">
-        <strong>Não foi possível publicar. Corrija os itens:</strong>
+        <strong>Não foi possível enviar para análise. Corrija os itens:</strong>
         <ul>
           @for (msg of publishErrors(); track msg) {
             <li>{{ msg }}</li>
@@ -81,13 +89,18 @@
           [disabled]="publishing() || !readiness()?.canPublish"
         >
           <mat-icon>publish</mat-icon>
-          {{
-            publishing()
-              ? 'Publicando…'
-              : status() === 'Published'
-                ? 'Republicar'
-                : 'Publicar'
-          }}
+          {{ publishing() ? 'Enviando…' : 'Enviar para análise' }}
+        </button>
+      }
+      @if (showAdminReview()) {
+        <button
+          mat-flat-button
+          color="primary"
+          type="button"
+          (click)="approve()"
+          [disabled]="reviewing()"
+        >
+          {{ reviewing() ? 'Salvando…' : 'Aprovar' }}
         </button>
       }
       @if (showPublicPage()) {
@@ -118,14 +131,39 @@
       }
     </div>
     @if (showPublish() && !readiness()?.canPublish) {
-      <p class="hint tight">Complete as seções pendentes para liberar a publicação.</p>
+      <p class="hint tight">Complete as seções pendentes para enviar para análise.</p>
+    }
+    @if (showAdminReview()) {
+      <div class="reject-box">
+        <label for="reject-reason">Motivo da recusa</label>
+        <textarea
+          id="reject-reason"
+          rows="3"
+          [value]="rejectReason()"
+          (input)="rejectReason.set(($any($event.target).value))"
+          placeholder="Explique o que o organizador precisa corrigir"
+        ></textarea>
+        <button
+          mat-stroked-button
+          color="warn"
+          type="button"
+          (click)="reject()"
+          [disabled]="reviewing()"
+        >
+          Recusar
+        </button>
+      </div>
     }
   </header>
 
   <ol class="sections">
     @for (card of cards(); track card.key; let i = $index) {
       <li>
-        <a class="section-card" [routerLink]="sectionLink(card)" [attr.data-status]="card.status">
+        <a
+          class="section-card"
+          [routerLink]="isAdmin() ? null : sectionLink(card)"
+          [attr.data-status]="card.status"
+        >
           <span class="step">{{ i + 1 }}</span>
           <div class="section-body">
             <div class="section-head">

@@ -29,18 +29,21 @@
             <dt>E-mail</dt>
             <dd>{{ u.email }}</dd>
           </div>
-          <div>
-            <dt>{{ documentLabel() }}</dt>
-            <dd>{{ documentDisplay() }}</dd>
-          </div>
+          @if (!isAdmin()) {
+            <div>
+              <dt>{{ documentLabel() }}</dt>
+              <dd>{{ documentDisplay() }}</dd>
+            </div>
+          }
           <div>
             <dt>Tipo de conta</dt>
             <dd>{{ accountLabel() }}</dd>
           </div>
         </dl>
-        <p class="hint">E-mail e documento não podem ser alterados.</p>
+        <p class="hint">{{ isAdmin() ? 'E-mail da conta administrativa.' : 'E-mail e documento não podem ser alterados.' }}</p>
       </section>
 
+      @if (!isAdmin()) {
       <section class="card" aria-labelledby="profile-title">
         <h2 id="profile-title">Dados pessoais</h2>
 
@@ -135,6 +138,7 @@
           </button>
         </form>
       </section>
+      }
     }
 
     <section class="card" aria-labelledby="password-title">

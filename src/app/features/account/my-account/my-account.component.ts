@@ -56,14 +56,20 @@ export class MyAccountComponent {
   readonly maxBirthDate = new Date().toISOString().slice(0, 10);
   readonly passwordMinLength = PASSWORD_MIN_LENGTH;
 
-  readonly hasProfile = computed(() => !!this.user()?.accountType && !!this.user()?.document);
+  readonly isAdmin = computed(() => this.user()?.accountType === 'Admin');
+  readonly hasProfile = computed(
+    () => this.isAdmin() || (!!this.user()?.accountType && !!this.user()?.document)
+  );
   readonly isOrganizer = computed(() => this.user()?.accountType === 'Organizer');
   readonly isForeign = computed(() => this.user()?.documentType === 'Foreign');
   readonly hasPassword = computed(() => this.user()?.hasPassword === true);
 
-  readonly accountLabel = computed(() =>
-    this.isOrganizer() ? 'Organizador (pessoa jurídica)' : 'Atleta (pessoa física)'
-  );
+  readonly accountLabel = computed(() => {
+    if (this.isAdmin()) {
+      return 'Administrador da plataforma';
+    }
+    return this.isOrganizer() ? 'Organizador (pessoa jurídica)' : 'Atleta (pessoa física)';
+  });
   readonly documentLabel = computed(() => {
     switch (this.user()?.documentType) {
       case 'Cnpj':

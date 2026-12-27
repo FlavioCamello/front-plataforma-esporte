@@ -106,7 +106,7 @@ export class EventPageComponent implements OnInit {
     if (!ev) {
       return false;
     }
-    if (this.isPreview && ev.status === 'Draft') {
+    if (this.isPreview && (ev.status === 'Draft' || ev.status === 'PendingReview')) {
       return !ev.registrationClosesAt || new Date(ev.registrationClosesAt).getTime() > Date.now();
     }
     return ev.registrationOpen;
