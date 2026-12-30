@@ -199,6 +199,9 @@ export interface WithdrawalRequestDto {
   amount: number;
   status: string;
   requestedAtUtc: string;
+  paidAtUtc?: string | null;
+  hasReceipt: boolean;
+  receiptFileName?: string | null;
 }
 
 /** UC-58 — saldo disponível para saque do evento. */

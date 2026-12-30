@@ -104,10 +104,26 @@
                 <strong>{{ item.amount | currency: 'BRL' }}</strong>
                 <span>{{ item.eventName }}</span>
                 <small>{{ item.organizerName }} · {{ item.organizerEmail }}</small>
-                <small>{{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</small>
+                <small>Solicitado em {{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</small>
+                @if (item.status === 'Paid' && item.paidAtUtc) {
+                  <small>Pago em {{ item.paidAtUtc | date: 'dd/MM/yyyy HH:mm' }}</small>
+                }
+                @if (item.hasReceipt && item.receiptFileName) {
+                  <small>Comprovante: {{ item.receiptFileName }}</small>
+                }
               </div>
               <div class="withdraw-actions">
                 <span class="chip" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
+                @if (item.status === 'Requested' || (item.status === 'Paid' && !item.hasReceipt)) {
+                  <label class="receipt-pick">
+                    <span>{{ selectedReceiptName(item.id) || 'Comprovante (opcional)' }}</span>
+                    <input
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      (change)="onReceiptSelected(item.id, $event)"
+                    />
+                  </label>
+                }
                 @if (item.status === 'Requested') {
                   <button
                     mat-flat-button
@@ -117,6 +133,26 @@
                     [disabled]="payingId() === item.id"
                   >
                     {{ payingId() === item.id ? 'Salvando…' : 'Marcar como pago' }}
+                  </button>
+                }
+                @if (item.status === 'Paid' && !item.hasReceipt) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="attachReceipt(item)"
+                    [disabled]="payingId() === item.id || !selectedReceipts()[item.id]"
+                  >
+                    {{ payingId() === item.id ? 'Enviando…' : 'Enviar comprovante' }}
+                  </button>
+                }
+                @if (item.hasReceipt) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    (click)="downloadReceipt(item)"
+                    [disabled]="downloadingId() === item.id"
+                  >
+                    {{ downloadingId() === item.id ? 'Baixando…' : 'Baixar comprovante' }}
                   </button>
                 }
               </div>

@@ -1,5 +1,6 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
+import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,6 +17,7 @@ import {
   EventFinanceDto,
   EventPayoutDto,
   FinanceBreakdownDto,
+  WithdrawalRequestDto,
 } from '../../../../core/models/registration.model';
 import { RegistrationsApiService } from '../../../../core/registrations/registrations-api.service';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
@@ -49,6 +51,8 @@ export class EventFinanceComponent implements OnInit {
   private readonly registrationsApi = inject(RegistrationsApiService);
   private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
+  private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
 
   readonly isAdmin = computed(() => this.auth.currentUser()?.accountType === 'Admin');
 
@@ -56,6 +60,7 @@ export class EventFinanceComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly submitting = signal(false);
+  readonly downloadingId = signal<string | null>(null);
   readonly event = signal<EventDetail | null>(null);
   readonly finance = signal<EventFinanceDto | null>(null);
   readonly payout = signal<EventPayoutDto | null>(null);
@@ -110,6 +115,34 @@ export class EventFinanceComponent implements OnInit {
       : row.confirmedCount + row.pendingCount;
     const confirmed = byAmount ? row.confirmedAmount : row.confirmedCount;
     return total > 0 ? (confirmed / total) * 100 : 0;
+  }
+
+  statusLabel(status: string): string {
+    switch (status) {
+      case 'Requested':
+        return 'Solicitado';
+      case 'Paid':
+        return 'Pago';
+      case 'Cancelled':
+        return 'Cancelado';
+      default:
+        return status;
+    }
+  }
+
+  async downloadReceipt(item: WithdrawalRequestDto): Promise<void> {
+    this.errorMessage.set(null);
+    this.downloadingId.set(item.id);
+    try {
+      const response = await firstValueFrom(
+        this.registrationsApi.downloadWithdrawalReceipt(this.eventId, item.id)
+      ).catch((err) => mapAuthHttpError(err, 'Não foi possível baixar o comprovante.'));
+      this.saveReceipt(response, item.receiptFileName || 'comprovante-saque');
+    } catch (error) {
+      this.errorMessage.set(await receiptErrorMessage(error));
+    } finally {
+      this.downloadingId.set(null);
+    }
   }
 
   fillMax(): void {
@@ -170,6 +203,20 @@ export class EventFinanceComponent implements OnInit {
     return Number(digits) / 100;
   }
 
+  private saveReceipt(response: HttpResponse<Blob>, fallback: string): void {
+    if (!isPlatformBrowser(this.platformId) || !response.body) {
+      return;
+    }
+
+    const fileName = fileNameFromDisposition(response.headers.get('Content-Disposition')) || fallback;
+    const url = URL.createObjectURL(response.body);
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   private async load(id: string): Promise<void> {
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -194,4 +241,31 @@ export class EventFinanceComponent implements OnInit {
       this.loading.set(false);
     }
   }
+}
+
+function fileNameFromDisposition(header: string | null): string | null {
+  if (!header) {
+    return null;
+  }
+  const utf = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf?.[1]) {
+    return decodeURIComponent(utf[1]);
+  }
+  const ascii = /filename="?([^";]+)"?/i.exec(header);
+  return ascii?.[1] ?? null;
+}
+
+async function receiptErrorMessage(error: unknown): Promise<string> {
+  if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+    try {
+      const text = await error.error.text();
+      const problem = JSON.parse(text) as { detail?: string };
+      if (problem.detail?.trim()) {
+        return problem.detail.trim();
+      }
+    } catch {
+      // segue o mapeamento padrão
+    }
+  }
+  return getAuthErrorMessage(error);
 }

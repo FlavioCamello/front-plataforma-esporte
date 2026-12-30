@@ -176,8 +176,34 @@ table {
 
 .withdraw-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.6rem;
+
+  button {
+    min-height: 44px;
+  }
+}
+
+.receipt-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid rgba(19, 32, 51, 0.16);
+  background: #fff;
+  font-size: 0.88rem;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
 }
 
 .chip {

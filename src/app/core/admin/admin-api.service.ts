@@ -1,4 +1,4 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpResponse } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
@@ -50,6 +50,19 @@ export class AdminApiService {
 
   markWithdrawalPaid(id: string): Observable<AdminWithdrawal> {
     return this.http.post<AdminWithdrawal>(`${this.baseUrl}/withdrawals/${id}/pay`, {});
+  }
+
+  attachWithdrawalReceipt(id: string, file: File): Observable<AdminWithdrawal> {
+    const body = new FormData();
+    body.append('receipt', file, file.name);
+    return this.http.post<AdminWithdrawal>(`${this.baseUrl}/withdrawals/${id}/receipt`, body);
+  }
+
+  downloadWithdrawalReceipt(id: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(`${this.baseUrl}/withdrawals/${id}/receipt`, {
+      observe: 'response',
+      responseType: 'blob',
+    });
   }
 
   approveEvent(id: string): Observable<EventDetail> {

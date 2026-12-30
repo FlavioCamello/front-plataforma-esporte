@@ -129,6 +129,14 @@ export class RegistrationsApiService {
     );
   }
 
+  /** UC-58 — baixa o comprovante privado de um saque pago. */
+  downloadWithdrawalReceipt(eventId: string, withdrawalId: string): Observable<HttpResponse<Blob>> {
+    return this.http.get(
+      `${this.baseUrl}${environment.eventsPath}/${eventId}/withdrawals/${withdrawalId}/receipt`,
+      { observe: 'response', responseType: 'blob' }
+    );
+  }
+
   brickConfig(): Observable<BrickConfig> {
     return this.http.get<BrickConfig>(`${this.baseUrl}/api/payments/brick-config`);
   }

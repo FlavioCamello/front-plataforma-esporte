@@ -141,19 +141,39 @@
         </form>
         }
 
-        @if (p.requests.length > 0) {
-          <ul class="withdraw-history">
-            @for (item of p.requests; track item.id) {
-              <li>
-                <strong>{{ item.amount | currency: 'BRL' }}</strong>
-                <span>{{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
-                @if (item.status === 'Paid') {
-                  <span>Pago</span>
-                }
-              </li>
-            }
-          </ul>
-        }
+        <section class="withdraw-list" aria-label="Saques solicitados">
+          <h3>Saques solicitados</h3>
+          @if (p.requests.length === 0) {
+            <p class="muted">Nenhum saque solicitado ainda.</p>
+          } @else {
+            <ul class="withdraw-history">
+              @for (item of p.requests; track item.id) {
+                <li>
+                  <div class="withdraw-main">
+                    <strong>{{ item.amount | currency: 'BRL' }}</strong>
+                    <span>Solicitado em {{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
+                    @if (item.status === 'Paid' && item.paidAtUtc) {
+                      <span>Pago em {{ item.paidAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
+                    }
+                  </div>
+                  <div class="withdraw-side">
+                    <span class="chip" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
+                    @if (item.status === 'Paid' && item.hasReceipt) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="downloadReceipt(item)"
+                        [disabled]="downloadingId() === item.id"
+                      >
+                        {{ downloadingId() === item.id ? 'Baixando…' : 'Baixar comprovante' }}
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
       </section>
     }
 

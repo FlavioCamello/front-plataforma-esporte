@@ -67,4 +67,7 @@ export interface AdminWithdrawal {
   amount: number;
   status: string;
   requestedAtUtc: string;
+  paidAtUtc?: string | null;
+  hasReceipt: boolean;
+  receiptFileName?: string | null;
 }
