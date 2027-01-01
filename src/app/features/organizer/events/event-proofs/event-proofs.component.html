@@ -12,29 +12,9 @@
     </mat-card-content>
   </mat-card>
 } @else {
-  <nav class="section-nav">
-    <a mat-button class="back-link" [routerLink]="dashboardPath()">
-      <mat-icon>arrow_back</mat-icon>
-      Painel do evento
-    </a>
-    <a mat-button [routerLink]="dashboardPath() + '/revisao'">
-      <mat-icon>fact_check</mat-icon>
-      Revisão e prévia
-    </a>
-  </nav>
-
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Provas e percursos</mat-card-title>
-      <mat-card-subtitle>
-        {{ event()?.name }} · {{ event()?.status }} · percursos, categorias e lotes de preço
-      </mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      @if (errorMessage()) {
-        <p class="error" role="alert">{{ errorMessage() }}</p>
-      }
+  <app-event-editor [event]="event()!" section="proofs" [form]="form" [editable]="canEdit()"
+    [saving]="saving()" [error]="errorMessage()" (save)="save($event)">
+    <div class="fields">
       @if (successMessage()) {
         <p class="success" role="status">{{ successMessage() }}</p>
       }
@@ -46,31 +26,48 @@
       }
 
       @if (eventCategories().length === 0) {
-        <p class="warn">
-          Cadastre ao menos uma categoria antes de criar provas.
-          <a mat-button [routerLink]="categoriesPath()">Ir para categorias</a>
-        </p>
+        <div class="empty">
+          <p>Cadastre ao menos uma categoria antes de criar provas.</p>
+          <a mat-flat-button color="primary" [routerLink]="categoriesPath()">Ir para categorias</a>
+        </div>
       }
 
       <form [formGroup]="form">
-        <div class="section-actions">
-          @if (canEdit()) {
-            <button
-              mat-stroked-button
-              type="button"
-              (click)="addProof()"
-              [disabled]="eventCategories().length === 0"
-            >
-              <mat-icon>add</mat-icon>
-              Adicionar prova
-            </button>
-          }
-        </div>
+        @if (proofs.length) {
+          <div class="section-actions">
+            <h2>{{ proofs.length }} {{ proofs.length === 1 ? 'prova' : 'provas' }}</h2>
+            @if (canEdit()) {
+              <button
+                mat-flat-button
+                color="primary"
+                type="button"
+                (click)="addProof()"
+                [disabled]="eventCategories().length === 0"
+              >
+                <mat-icon>add</mat-icon>
+                Adicionar prova
+              </button>
+            }
+          </div>
+        }
 
         <div formArrayName="proofs">
-          @for (ctrl of proofs.controls; track $index; let i = $index) {
+          @for (ctrl of proofs.controls; track ctrl; let i = $index) {
             <div class="proof" [id]="'proof-' + i" [formGroupName]="i">
-              <h3>Prova {{ i + 1 }}</h3>
+              <button
+                type="button"
+                class="proof-toggle"
+                (click)="toggleProof(i)"
+                [attr.aria-expanded]="isProofExpanded(i)"
+              >
+                <mat-icon>route</mat-icon>
+                <span>
+                  <strong>{{ proofName(i) }}</strong>
+                  <small>{{ proofSummary(i) }}</small>
+                </span>
+                <mat-icon aria-hidden="true">{{ isProofExpanded(i) ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (isProofExpanded(i)) {
               <div class="grid">
                 <mat-form-field appearance="outline">
                   <mat-label>Nome da prova</mat-label>
@@ -81,19 +78,18 @@
                   <input matInput type="number" formControlName="capacity" min="0" />
                   <mat-hint>Limite desta prova; deixe vazio se ilimitado</mat-hint>
                 </mat-form-field>
-                <mat-form-field appearance="outline">
-                  <mat-label>Largada (opcional)</mat-label>
-                  <input matInput type="datetime-local" formControlName="startsAtLocal" />
-                  <mat-hint>Horário desta prova; vazio usa a data do evento</mat-hint>
-                </mat-form-field>
+                <app-datetime-local-field
+                  class="full"
+                  formControlName="startsAtLocal"
+                  label="Largada (opcional)"
+                  hint="Se ficar em branco, a prova usa a data e o horário do evento."
+                />
               </div>
 
               <div class="image-block">
                 <p class="field-label">Arte / mapa do percurso</p>
                 <p class="section-help">
-                  Envie o mapa completo (JPEG, PNG ou WEBP, até 5 MB). Preferência paisagem. Na
-                  página pública a imagem aparece inteira (sem corte) e o atleta pode ampliar com
-                  um toque.
+                  JPEG, PNG ou WEBP de até 5 MB. Prefira um mapa horizontal. O atleta poderá ampliá-lo.
                 </p>
                 <div class="image-row">
                   <div class="image-picker">
@@ -102,15 +98,14 @@
                       Escolher imagem
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         (change)="onRouteImageSelected(i, $event)"
                         [disabled]="!canEdit()"
-                        hidden
                       />
                     </label>
                     @if (routeImageFileNames()[i]) {
                       <span class="file-name"
-                        >{{ routeImageFileNames()[i] }} (local — ainda não enviado)</span
+                        >{{ routeImageFileNames()[i] }} · Envio ao salvar</span
                       >
                     } @else if (ctrl.get('routeImageUrl')?.value) {
                       <span class="file-name">Imagem já salva na prova</span>
@@ -156,12 +151,10 @@
               </div>
 
               <div class="lots-block" formArrayName="lots">
-                <p class="field-label">Lotes de preço desta prova</p>
+                <h3>Lotes de preço</h3>
                 <p class="section-help">
-                  Cada percurso tem seus próprios lotes (nome, preço, vigência e vagas opcionais).
-                  Na inscrição, o atleta paga o lote vigente <strong>desta prova</strong>. Use
-                  preço 0 para gratuito. Se o lote esgotar as vagas, o próximo começa a valer na
-                  hora.
+                  O atleta paga o preço do lote vigente. Use R$ 0 para inscrições gratuitas.
+                  Se as vagas esgotarem, o próximo lote entra em vigor.
                 </p>
                 @if (canEdit()) {
                   <div class="cat-actions lot-copy-actions">
@@ -198,25 +191,33 @@
                     </ul>
                   }
                 }
-                @for (lotCtrl of lotsOf(i).controls; track $index; let j = $index) {
+                @for (lotCtrl of lotsOf(i).controls; track lotCtrl; let j = $index) {
                   <div class="lot" [formGroupName]="j">
+                    <div class="lot-head">
+                      <strong>{{ lotCtrl.get('name')?.value || 'Lote ' + (j + 1) }}</strong>
+                      <em>{{ lotPrice(i, j) }}</em>
+                    </div>
                     <div class="grid">
                       <mat-form-field appearance="outline">
-                        <mat-label>Nome</mat-label>
+                        <mat-label>Nome do lote</mat-label>
                         <input matInput formControlName="name" placeholder="Ex.: 1º lote" />
                       </mat-form-field>
                       <mat-form-field appearance="outline">
                         <mat-label>Preço (R$)</mat-label>
                         <input matInput type="number" formControlName="price" min="0" step="0.01" />
                       </mat-form-field>
-                      <mat-form-field appearance="outline">
-                        <mat-label>Início do lote</mat-label>
-                        <input matInput type="datetime-local" formControlName="startsAtLocal" />
-                      </mat-form-field>
-                      <mat-form-field appearance="outline">
-                        <mat-label>Fim do lote</mat-label>
-                        <input matInput type="datetime-local" formControlName="endsAtLocal" />
-                      </mat-form-field>
+                      <app-datetime-local-field
+                        class="full"
+                        formControlName="startsAtLocal"
+                        label="Início do lote"
+                        [required]="true"
+                      />
+                      <app-datetime-local-field
+                        class="full"
+                        formControlName="endsAtLocal"
+                        label="Fim do lote"
+                        [required]="true"
+                      />
                       <mat-form-field appearance="outline">
                         <mat-label>Vagas deste lote</mat-label>
                         <input matInput type="number" formControlName="capacity" min="0" />
@@ -234,10 +235,13 @@
                     }
                   </div>
                 } @empty {
-                  <p class="hint">
-                    Nenhum lote nesta prova. Sem lote vigente, a inscrição será bloqueada na
-                    publicação/inscrição.
-                  </p>
+                  <div class="empty">
+                    <p>Nenhum lote nesta prova.</p>
+                    <p class="hint">O atleta só consegue se inscrever depois que existir um lote com preço.</p>
+                    @if (canEdit()) {
+                      <button mat-stroked-button type="button" (click)="addLot(i)">Adicionar lote</button>
+                    }
+                  </div>
                 }
               </div>
 
@@ -252,29 +256,23 @@
                   </button>
                 }
               }
+              }
             </div>
           } @empty {
-            <p class="hint">Nenhuma prova ainda. Adicione a primeira prova do evento.</p>
+            <div class="empty">
+              <p>Nenhuma prova ainda.</p>
+              <p class="hint">Crie o percurso, vincule as categorias e defina os lotes de preço.</p>
+              @if (canEdit() && eventCategories().length) {
+                <button mat-flat-button color="primary" type="button" (click)="addProof()">
+                  Adicionar a primeira prova
+                </button>
+              }
+            </div>
           }
         </div>
 
-        <div class="actions">
-          <button mat-button type="button" (click)="back()" [disabled]="saving()">
-            Voltar
-          </button>
-          @if (canEdit()) {
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              (click)="save()"
-              [disabled]="saving()"
-            >
-              {{ saving() ? 'Salvando…' : 'Salvar' }}
-            </button>
-          }
-        </div>
       </form>
-    </mat-card-content>
-  </mat-card>
+    </div>
+  </app-event-editor>
+  <app-event-assistant-launch [eventId]="eventId" />
 }

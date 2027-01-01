@@ -1,0 +1,57 @@
+<div class="top">
+  <a mat-button [routerLink]="base()"><mat-icon>arrow_back</mat-icon>Painel do evento</a>
+  <a mat-button [routerLink]="base() + '/previa'" target="_blank" rel="noopener"
+    title="Abrir a última versão salva em outra aba">
+    <mat-icon>visibility</mat-icon>Ver prévia
+  </a>
+</div>
+<div class="workspace">
+  <aside>
+    <p>{{ event().name }}</p>
+    <button class="toggle" type="button" aria-controls="section-links"
+      [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
+      <mat-icon>list_alt</mat-icon>Seções do evento
+      <mat-icon>{{ menuOpen() ? 'expand_less' : 'expand_more' }}</mat-icon>
+    </button>
+    <nav id="section-links" aria-label="Seções do evento" [class.expanded]="menuOpen()">
+      @for (item of sections; track item.key; let i = $index) {
+        @if (i === 0 || item.required !== sections[i - 1].required) {
+          <small>{{ item.required ? 'Essenciais' : 'Complementos' }}</small>
+        }
+        <a [routerLink]="base() + '/' + item.path" [attr.aria-current]="section() === item.key ? 'page' : null">
+          <span class="num">{{ i + 1 }}</span>{{ item.title }}
+        </a>
+      }
+      <a class="review" [routerLink]="base() + '/revisao'"><mat-icon>fact_check</mat-icon>Revisão</a>
+    </nav>
+  </aside>
+  <section aria-labelledby="editor-title">
+    <header>
+      <span>
+        Etapa {{ index() + 1 }} de {{ sections.length }}
+        · {{ statusLabels[event().status] }}
+        · {{ current().required ? 'Obrigatória' : 'Opcional' }}
+      </span>
+      <h1 id="editor-title">{{ current().title }}</h1>
+      <p>{{ current().description }}</p>
+    </header>
+    <div [attr.inert]="saving() ? '' : null"><ng-content /></div>
+    <footer>
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+      @if (editable() && event().status === 'Draft') {
+        <button mat-button type="button" [disabled]="saving()" (click)="save.emit(base())">Salvar e voltar</button>
+        <button mat-flat-button color="primary" type="button" [disabled]="saving()"
+          (click)="save.emit(base() + '/' + (next()?.path ?? 'revisao'))">
+          {{ saving() ? 'Salvando…' : 'Salvar e avançar' }}<mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </button>
+      } @else {
+        <a mat-button [routerLink]="base()" [disabled]="saving()">{{ editable() ? 'Cancelar' : 'Voltar ao painel' }}</a>
+        @if (editable()) {
+          <button mat-flat-button color="primary" type="button" [disabled]="saving()" (click)="save.emit(base())">
+            <mat-icon>check</mat-icon>{{ saving() ? 'Salvando…' : 'Salvar alterações' }}
+          </button>
+        }
+      }
+    </footer>
+  </section>
+</div>

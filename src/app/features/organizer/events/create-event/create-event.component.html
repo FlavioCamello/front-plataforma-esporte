@@ -17,82 +17,129 @@
     </mat-card-content>
   </mat-card>
 } @else {
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>Criar evento</mat-card-title>
-      <mat-card-subtitle>Comece pelo essencial — o resto você completa no painel do evento</mat-card-subtitle>
-    </mat-card-header>
+  <a mat-button [routerLink]="homeRoute + '/eventos'"><mat-icon>arrow_back</mat-icon>Meus eventos</a>
 
-    <mat-card-content>
+  <header class="page-head">
+    <p class="kicker">Passo 1 de 3</p>
+    <h1>Criar evento</h1>
+    <p class="intro">Informe o essencial agora. Capa, provas e preços você completa no painel.</p>
+    <ol class="flow">
+      <li class="current">Criar</li>
+      <li>Completar</li>
+      <li>Revisar</li>
+    </ol>
+    <app-event-assistant-launch
+      title="Conversar com o assistente"
+      hint="Abre uma tela só para a conversa. Você conta o evento e a IA preenche o rascunho."
+    />
+  </header>
+
+  <div class="create-layout">
+    <form [formGroup]="form" (ngSubmit)="create()">
+      <h2><mat-icon>event</mat-icon>Dados do evento</h2>
+      <div class="grid">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Nome do evento</mat-label>
+          <input matInput formControlName="name" maxlength="160" placeholder="Ex.: Corrida do Parque" />
+          @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+            <mat-error>Informe o nome</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="full">
+          <p class="field-label" id="sport-label">Modalidade</p>
+          <div class="sport-chips" role="radiogroup" aria-labelledby="sport-label">
+            @for (opt of sportTypes; track opt.value) {
+              <button
+                type="button"
+                role="radio"
+                [class.selected]="form.controls.sportType.value === opt.value"
+                [attr.aria-checked]="form.controls.sportType.value === opt.value"
+                (click)="selectSport(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="full">
+          <app-datetime-local-field
+            formControlName="startsAtLocal"
+            label="Data de início"
+            [required]="true"
+          />
+          @if (form.controls.startsAtLocal.touched && form.controls.startsAtLocal.hasError('required')) {
+            <p class="field-error">Informe a data e o horário</p>
+          }
+        </div>
+      </div>
+
+      <h2><mat-icon>place</mat-icon>Onde será?</h2>
+      <div class="grid">
+        <mat-form-field appearance="outline" class="full">
+          <mat-label>Nome do local</mat-label>
+          <input matInput formControlName="venueName" placeholder="Ex.: Parque Ibirapuera" />
+          @if (form.controls.venueName.touched && form.controls.venueName.hasError('required')) {
+            <mat-error>Informe o local</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Cidade</mat-label>
+          <input matInput formControlName="city" />
+          @if (form.controls.city.touched && form.controls.city.hasError('required')) {
+            <mat-error>Informe a cidade</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>UF</mat-label>
+          <mat-select formControlName="state">
+            @for (item of brazilStates; track item.uf) {
+              <mat-option [value]="item.uf">{{ item.uf }} — {{ item.name }}</mat-option>
+            }
+          </mat-select>
+          @if (form.controls.state.touched && form.controls.state.hasError('required')) {
+            <mat-error>Informe a UF</mat-error>
+          }
+        </mat-form-field>
+      </div>
+
+      <p class="hint"><mat-icon>lock</mat-icon>Seu rascunho só fica público após a aprovação.</p>
       @if (errorMessage()) {
         <p class="error" role="alert">{{ errorMessage() }}</p>
       }
-
-      <form [formGroup]="form" (ngSubmit)="create()">
-        <div class="grid">
-          <mat-form-field appearance="outline" class="full">
-            <mat-label>Nome do evento</mat-label>
-            <input matInput formControlName="name" maxlength="160" />
-            @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-              <mat-error>Informe o nome</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Modalidade</mat-label>
-            <mat-select formControlName="sportType">
-              @for (opt of sportTypes; track opt.value) {
-                <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
-              }
-            </mat-select>
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Data e horário de início</mat-label>
-            <input matInput type="datetime-local" formControlName="startsAtLocal" />
-            @if (form.controls.startsAtLocal.touched && form.controls.startsAtLocal.hasError('required')) {
-              <mat-error>Informe a data</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field appearance="outline" class="full">
-            <mat-label>Local</mat-label>
-            <input matInput formControlName="venueName" placeholder="Ex.: Parque Ibirapuera" />
-            @if (form.controls.venueName.touched && form.controls.venueName.hasError('required')) {
-              <mat-error>Informe o local</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>Cidade</mat-label>
-            <input matInput formControlName="city" />
-            @if (form.controls.city.touched && form.controls.city.hasError('required')) {
-              <mat-error>Informe a cidade</mat-error>
-            }
-          </mat-form-field>
-
-          <mat-form-field appearance="outline">
-            <mat-label>UF</mat-label>
-            <input matInput formControlName="state" maxlength="2" />
-            @if (form.controls.state.touched && form.controls.state.hasError('required')) {
-              <mat-error>Informe a UF</mat-error>
-            }
-          </mat-form-field>
-        </div>
-
-        <p class="hint">
-          O evento é criado como <strong>rascunho</strong> e não aparece para os atletas até você
-          publicar. Capa, descrição, categorias, provas e lotes ficam no painel do evento.
-        </p>
-
-        <div class="actions">
-          <button mat-button type="button" (click)="cancel()" [disabled]="loading()">Cancelar</button>
-          <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
-            {{ loading() ? 'Criando…' : 'Criar e continuar' }}
-            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
-          </button>
-        </div>
-      </form>
-    </mat-card-content>
-  </mat-card>
+      <div class="actions">
+        <button mat-button type="button" (click)="cancel()" [disabled]="loading()">Cancelar</button>
+        <button mat-flat-button color="primary" type="submit" [disabled]="loading()">
+          {{ loading() ? 'Criando…' : 'Criar e continuar' }}
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </button>
+      </div>
+    </form>
+    <aside aria-label="Resumo do rascunho">
+      <div class="ticket">
+        <span>Rascunho</span>
+        <h2>{{ form.controls.name.value.trim() || 'Seu evento' }}</h2>
+        @for (sport of sportTypes; track sport.value) {
+          @if (sport.value === form.controls.sportType.value) { <strong>{{ sport.label }}</strong> }
+        }
+        @if (form.controls.startsAtLocal.value; as start) {
+          <p><mat-icon>event</mat-icon>{{ start | date: 'dd/MM/yyyy · HH:mm' }}</p>
+        }
+        @if (locationLabel) {
+          <p><mat-icon>place</mat-icon>{{ locationLabel }}</p>
+        }
+      </div>
+      <div class="guide">
+        <h2>Depois de criar</h2>
+        <ol>
+          <li><strong>Capa e conteúdo</strong><span>Imagem, descrição e regulamento.</span></li>
+          <li><strong>Inscrições</strong><span>Categorias, provas e lotes de preço.</span></li>
+          <li><strong>Revisão</strong><span>Prévia e envio para análise.</span></li>
+        </ol>
+      </div>
+    </aside>
+  </div>
 }

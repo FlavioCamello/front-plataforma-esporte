@@ -1,0 +1,15 @@
+---
+description: Produção atual é Lightsail, não ECS. Deploy do front usa a VPS.
+alwaysApply: true
+---
+
+# Produção = Lightsail (ECS desativado)
+
+**Fonte da verdade (27 dez 2026):** o site roda na Lightsail `plataforma-esporte` (`sa-east-1`). ECS foi desativado. Não usar cluster, ALB, ECR nem branch `ecs` como produção.
+
+- DNS `www.participando.com.br` e `api.participando.com.br` → IP da Lightsail (registro A)
+- Deploy: push em `main` → GitHub Actions → SSH na VPS (`/opt/plataforma-esporte`)
+- Health: `https://www.participando.com.br` e `https://api.participando.com.br/health`
+- Detalhe no back: `contexto/producao.md`
+
+Não recriar ALB, não fazer `desired-count`, não fazer deploy ECS. Cluster ECS residual, se existir, não é produção.

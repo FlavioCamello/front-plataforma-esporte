@@ -1,33 +1,20 @@
-import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
-import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
-import { MatSelectModule } from '@angular/material/select';
-import { MatTableModule } from '@angular/material/table';
 
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { formatEventDateRange } from '../../../../core/events/event-date-range';
 import { EventsApiService } from '../../../../core/events/events-api.service';
-import { EventListItem, EventStatus } from '../../../../core/models/event.model';
+import { EventListItem, EventStatus, SPORT_TYPE_OPTIONS } from '../../../../core/models/event.model';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
+import { EVENT_STATUS_LABELS } from '../event-sections';
 
 @Component({
   selector: 'app-my-events',
   standalone: true,
-  imports: [
-    RouterLink,
-    DatePipe,
-    MatCardModule,
-    MatButtonModule,
-    MatIconModule,
-    MatTableModule,
-    MatFormFieldModule,
-    MatSelectModule,
-  ],
+  imports: [RouterLink, MatButtonModule, MatIconModule],
   templateUrl: './my-events.component.html',
   styleUrl: './my-events.component.scss',
 })
@@ -36,11 +23,6 @@ export class MyEventsComponent implements OnInit {
 
   readonly homeRoute = USER_HOME_ROUTE;
   readonly createRoute = `${USER_HOME_ROUTE}/eventos/novo`;
-  readonly displayedColumns = ['name', 'status', 'startsAt', 'place', 'updatedAtUtc', 'actions'];
-
-  dateRange(row: EventListItem): string {
-    return formatEventDateRange(row.startsAt, row.endsAt);
-  }
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
@@ -60,6 +42,24 @@ export class MyEventsComponent implements OnInit {
     { value: 'Cancelled', label: 'Cancelado' },
   ];
 
+  readonly countLabel = computed(() => {
+    if (this.loading()) {
+      return 'Carregando…';
+    }
+    const total = this.total();
+    return total === 1 ? '1 evento' : `${total} eventos`;
+  });
+
+  readonly emptyTitle = computed(() =>
+    this.statusFilter() ? 'Nenhum evento neste status' : 'Você ainda não tem eventos'
+  );
+
+  readonly emptyText = computed(() =>
+    this.statusFilter()
+      ? 'Escolha outro filtro ou volte para Todos.'
+      : 'Crie o primeiro e complete capa, provas e preços no painel.'
+  );
+
   ngOnInit(): void {
     void this.load();
   }
@@ -74,7 +74,24 @@ export class MyEventsComponent implements OnInit {
   }
 
   statusLabel(status: EventStatus): string {
-    return this.statusOptions.find((o) => o.value === status)?.label ?? status;
+    return EVENT_STATUS_LABELS[status] ?? status;
+  }
+
+  sportLabel(sportType: string): string {
+    return SPORT_TYPE_OPTIONS.find((item) => item.value === sportType)?.label ?? '';
+  }
+
+  dateRange(row: EventListItem): string {
+    return formatEventDateRange(row.startsAt, row.endsAt);
+  }
+
+  placeLine(row: EventListItem): string {
+    const cityState = [row.city, row.state].filter(Boolean).join('/');
+    return [row.venueName, cityState].filter(Boolean).join(' · ');
+  }
+
+  openLabel(status: EventStatus): string {
+    return status === 'Draft' ? 'Continuar' : 'Abrir';
   }
 
   canClose(status: EventStatus): boolean {
@@ -90,11 +107,7 @@ export class MyEventsComponent implements OnInit {
   }
 
   async close(id: string, name: string): Promise<void> {
-    if (
-      !confirm(
-        `Encerrar inscrições de "${name}"? Novas inscrições serão bloqueadas.`
-      )
-    ) {
+    if (!confirm(`Encerrar inscrições de "${name}"? Novas inscrições serão bloqueadas.`)) {
       return;
     }
 

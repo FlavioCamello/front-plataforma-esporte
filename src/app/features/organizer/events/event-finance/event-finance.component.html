@@ -34,11 +34,16 @@
       <article class="card card--pending">
         <span class="card-label">
           <mat-icon>schedule</mat-icon>
-          A receber
+          Aguardando pagamento
         </span>
         <strong class="card-value">{{ f.pendingAmount | currency: 'BRL' }}</strong>
         <span class="card-meta">
-          {{ f.pendingCount }} {{ f.pendingCount === 1 ? 'pendente' : 'pendentes' }}
+          @if (f.pendingCount === 0) {
+            Nenhuma inscrição aguardando pagamento
+          } @else {
+            {{ f.pendingCount }}
+            {{ f.pendingCount === 1 ? 'inscrição ainda não paga' : 'inscrições ainda não pagas' }}
+          }
         </span>
       </article>
 
@@ -59,90 +64,98 @@
     </section>
 
     @if (payout(); as p) {
-      <section class="payout" aria-label="Saque">
-        <div class="payout-head">
-          <h2>
-            <mat-icon>account_balance_wallet</mat-icon>
-            Saque
-          </h2>
-          <p>
-            Pix entra no disponível na hora. Cartão fica {{ p.cardHoldDays }} dias com a plataforma
-            antes de poder ser resgatado.
-          </p>
-        </div>
+      <section class="payout" aria-label="Saques">
+        <section class="balance" aria-labelledby="balance-title">
+          <h2 id="balance-title"><mat-icon>account_balance_wallet</mat-icon>Disponível para saque</h2>
+          <strong class="balance-value">{{ p.availableAmount | currency: 'BRL' }}</strong>
+          <p>Pix confirmado e pagamentos no cartão já liberados.</p>
 
-        <div class="payout-cards">
-          <article class="card card--available">
-            <span class="card-label">
-              <mat-icon>payments</mat-icon>
-              Disponível
-            </span>
-            <strong class="card-value">{{ p.availableAmount | currency: 'BRL' }}</strong>
-            <span class="card-meta">Pix e cartão já liberado</span>
-          </article>
-          <article class="card">
-            <span class="card-label">
-              <mat-icon>lock_clock</mat-icon>
-              Cartão retido
-            </span>
-            <strong class="card-value">{{ p.heldCardAmount | currency: 'BRL' }}</strong>
-            <span class="card-meta">libera após {{ p.cardHoldDays }} dias</span>
-          </article>
-          <article class="card">
-            <span class="card-label">
-              <mat-icon>outbox</mat-icon>
-              Já solicitado
-            </span>
-            <strong class="card-value">{{ p.requestedAmount | currency: 'BRL' }}</strong>
-            <span class="card-meta">aguardando repasse</span>
-          </article>
-        </div>
+          @if (!isAdmin() && canWithdraw()) {
+            <form class="withdraw-form" #form="ngForm" [formGroup]="withdrawForm" (ngSubmit)="submitWithdrawal(form)">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic" floatLabel="always">
+                <mat-label>Valor do saque</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="R$ 0,00"
+                  formControlName="amount"
+                  [readonly]="submitting()"
+                  (input)="onAmountInput($event)"
+                />
+                <button mat-button matSuffix type="button" (click)="fillMax()" [disabled]="submitting()">
+                  Usar tudo
+                </button>
+                @if (amountError(); as message) {
+                  <mat-hint role="alert">{{ message }}</mat-hint>
+                }
+                <mat-error>Informe o valor do saque.</mat-error>
+              </mat-form-field>
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                [disabled]="submitting() || withdrawForm.invalid || !!amountError()"
+              >
+                <mat-icon>north_east</mat-icon>
+                {{ submitting() ? 'Enviando…' : 'Solicitar saque' }}
+              </button>
+            </form>
+          } @else if (!canWithdraw()) {
+            <p class="notice">Não há saldo disponível para saque no momento.</p>
+          }
+          @if (successMessage()) {
+            <p class="success" role="status">{{ successMessage() }}</p>
+          }
+          @if (withdrawalError()) {
+            <p class="error" role="alert">{{ withdrawalError() }}</p>
+          }
+        </section>
 
-        @if (successMessage()) {
-          <p class="success" role="status">{{ successMessage() }}</p>
-        }
+        <section class="releases" aria-labelledby="releases-title">
+          <h2 id="releases-title"><mat-icon>credit_card</mat-icon>Cartão a liberar</h2>
+          <strong class="balance-value">{{ p.heldCardAmount | currency: 'BRL' }}</strong>
+          @if (p.heldCardAmount > 0) {
+            <p>Cada pagamento fica disponível {{ p.cardHoldDays }} dias após a confirmação.</p>
+          } @else {
+            <p>Nenhum valor retido no cartão.</p>
+          }
+          @if (heldReleases().length) {
+            <ol id="release-list" aria-label="Liberações por data, no horário de Brasília">
+              @for (item of visibleReleases(); track item.availableAtUtc; let first = $first) {
+                <li>
+                  <div>
+                    @if (first) { <small>Próxima liberação</small> }
+                    <time [attr.datetime]="item.availableAtUtc">{{ item.dateLabel }}</time>
+                  </div>
+                  <strong>{{ item.amount | currency: 'BRL' }}</strong>
+                </li>
+              }
+            </ol>
+            @if (heldReleases().length > releasePreviewSize) {
+              <button mat-button type="button" aria-controls="release-list"
+                [attr.aria-expanded]="showAllReleases()" (click)="showAllReleases.set(!showAllReleases())">
+                <mat-icon>{{ showAllReleases() ? 'expand_less' : 'expand_more' }}</mat-icon>
+                {{ showAllReleases() ? 'Mostrar menos' : 'Ver todas as datas' }}
+              </button>
+            }
+          }
+        </section>
 
-        @if (!isAdmin()) {
-        <form class="withdraw-form" [formGroup]="withdrawForm" (ngSubmit)="submitWithdrawal()">
-          <mat-form-field appearance="outline">
-            <mat-label>Valor do saque</mat-label>
-            <input
-              matInput
-              type="text"
-              inputmode="numeric"
-              autocomplete="off"
-              placeholder="R$ 0,00"
-              formControlName="amount"
-              (input)="onAmountInput($event)"
-              [attr.aria-describedby]="'withdraw-max'"
-            />
-            <mat-hint id="withdraw-max">
-              Máximo: {{ p.availableAmount | currency: 'BRL' }}
-            </mat-hint>
-          </mat-form-field>
-          <div class="withdraw-actions">
-            <button
-              mat-stroked-button
-              type="button"
-              (click)="fillMax()"
-              [disabled]="!canWithdraw() || submitting()"
-            >
-              Usar máximo
-            </button>
-            <button
-              mat-flat-button
-              color="primary"
-              type="submit"
-              [disabled]="!canWithdraw() || submitting()"
-            >
-              {{ submitting() ? 'Enviando…' : 'Solicitar saque' }}
-            </button>
-          </div>
-        </form>
-        }
-
-        <section class="withdraw-list" aria-label="Saques solicitados">
-          <h3>Saques solicitados</h3>
+        <section class="withdraw-list" aria-labelledby="history-title">
+          <header>
+            <h2 id="history-title"><mat-icon>history</mat-icon>Histórico de saques</h2>
+            @if (p.requests.length) {
+              <div class="totals">
+                <span>Aguardando repasse <strong>{{ p.requestedAmount | currency: 'BRL' }}</strong></span>
+                <span>Total pago <strong>{{ p.paidAmount | currency: 'BRL' }}</strong></span>
+              </div>
+            }
+          </header>
+          @if (receiptError()) {
+            <p class="error" role="alert">{{ receiptError() }}</p>
+          }
           @if (p.requests.length === 0) {
             <p class="muted">Nenhum saque solicitado ainda.</p>
           } @else {
@@ -151,24 +164,21 @@
                 <li>
                   <div class="withdraw-main">
                     <strong>{{ item.amount | currency: 'BRL' }}</strong>
+                    <span class="chip" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
+                  </div>
+                  <div class="withdraw-dates">
                     <span>Solicitado em {{ item.requestedAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
                     @if (item.status === 'Paid' && item.paidAtUtc) {
                       <span>Pago em {{ item.paidAtUtc | date: 'dd/MM/yyyy HH:mm' }}</span>
                     }
                   </div>
-                  <div class="withdraw-side">
-                    <span class="chip" [attr.data-status]="item.status">{{ statusLabel(item.status) }}</span>
-                    @if (item.status === 'Paid' && item.hasReceipt) {
-                      <button
-                        mat-stroked-button
-                        type="button"
-                        (click)="downloadReceipt(item)"
-                        [disabled]="downloadingId() === item.id"
-                      >
-                        {{ downloadingId() === item.id ? 'Baixando…' : 'Baixar comprovante' }}
-                      </button>
-                    }
-                  </div>
+                  @if (item.status === 'Paid' && item.hasReceipt) {
+                    <button mat-button type="button" (click)="downloadReceipt(item)"
+                      [disabled]="downloadingId() !== null">
+                      <mat-icon>file_download</mat-icon>
+                      {{ downloadingId() === item.id ? 'Baixando…' : 'Baixar comprovante' }}
+                    </button>
+                  }
                 </li>
               }
             </ul>
@@ -182,7 +192,7 @@
     } @else {
       <div class="legend" aria-hidden="true">
         <span><i class="dot dot--confirmed"></i> Confirmado</span>
-        <span><i class="dot dot--pending"></i> A receber</span>
+        <span><i class="dot dot--pending"></i> Aguardando pagamento</span>
       </div>
 
       @for (section of sections(); track section.key) {
@@ -212,7 +222,7 @@
                   <span>{{ row.confirmedCount }} confirmadas</span>
                   @if (row.pendingCount > 0) {
                     <span class="pending">
-                      {{ row.pendingCount }} pendentes · {{ row.pendingAmount | currency: 'BRL' }}
+                      {{ row.pendingCount }} aguardando pagamento · {{ row.pendingAmount | currency: 'BRL' }}
                     </span>
                   }
                 </div>

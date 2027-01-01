@@ -24,34 +24,15 @@ import {
   UpdateEventRequest,
   createDisabledModules,
 } from '../../../../core/models/event.model';
+import { BRAZIL_STATES } from '../../../../core/brazil-states';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
+import { DatetimeLocalFieldComponent } from '../../../../shared/datetime-local-field/datetime-local-field.component';
 import { MarkdownEditorComponent } from '../../../../shared/markdown-editor/markdown-editor.component';
+import { EventEditorComponent } from '../event-editor/event-editor.component';
+import { EventAssistantLaunchComponent } from '../event-assistant-launch/event-assistant-launch.component';
 
 /** Seções do painel (UC-37) editadas por este componente; provas têm tela própria. */
 export type EventSectionKey = 'general' | 'content' | 'categories' | 'kit' | 'settings';
-
-const SECTION_TITLES: Record<EventSectionKey, { title: string; subtitle: string }> = {
-  general: {
-    title: 'Informações gerais',
-    subtitle: 'Nome, data, local, capa, prazo de inscrição, vagas e contato',
-  },
-  content: {
-    title: 'Conteúdo',
-    subtitle: 'Descrição, percurso, regulamento e seções personalizadas',
-  },
-  categories: {
-    title: 'Categorias',
-    subtitle: 'Opções de inscrição por gênero, idade e desconto',
-  },
-  kit: {
-    title: 'Kit do atleta',
-    subtitle: 'Itens do kit, tamanhos de camiseta e retirada',
-  },
-  settings: {
-    title: 'Configurações',
-    subtitle: 'Site e redes sociais do evento',
-  },
-};
 
 /** Campos do PATCH que cada seção envia — o resto do evento não é tocado. */
 const SECTION_REQUEST_KEYS: Record<EventSectionKey, Array<keyof UpdateEventRequest>> = {
@@ -121,6 +102,7 @@ const SUGGESTED_SECTIONS = [
   selector: 'app-event-section',
   standalone: true,
   imports: [
+    EventEditorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatCardModule,
@@ -132,6 +114,8 @@ const SUGGESTED_SECTIONS = [
     MatSlideToggleModule,
     MatCheckboxModule,
     MarkdownEditorComponent,
+    DatetimeLocalFieldComponent,
+    EventAssistantLaunchComponent,
   ],
   templateUrl: './event-section.component.html',
   styleUrl: './event-section.component.scss',
@@ -145,14 +129,13 @@ export class EventSectionComponent implements OnInit, OnDestroy {
 
   readonly homeRoute = USER_HOME_ROUTE;
   readonly sportTypes = SPORT_TYPE_OPTIONS;
+  readonly brazilStates = BRAZIL_STATES;
   readonly genderOptions = CATEGORY_GENDER_OPTIONS;
   readonly shirtCatalog = SHIRT_SIZE_CATALOG;
 
   readonly eventId = this.route.snapshot.paramMap.get('id') ?? '';
   readonly section: EventSectionKey =
     (this.route.snapshot.data['section'] as EventSectionKey | undefined) ?? 'general';
-  readonly sectionInfo = SECTION_TITLES[this.section];
-  readonly dashboardPath = `${USER_HOME_ROUTE}/eventos/${this.eventId}`;
 
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -181,6 +164,14 @@ export class EventSectionComponent implements OnInit, OnDestroy {
   );
   readonly canSave = computed(() => !this.isCancelled() && !this.lockedWhenClosed());
   readonly suggestionPickerOpen = signal(false);
+
+  selectSport(value: string): void {
+    if (!this.canSave()) {
+      return;
+    }
+    this.form.controls.sportType.setValue(value);
+    this.form.controls.sportType.markAsDirty();
+  }
   readonly suggestedSectionTitles = SUGGESTED_SECTIONS;
 
   readonly form = this.fb.nonNullable.group({
@@ -260,6 +251,7 @@ export class EventSectionComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.revokeBannerPreview();
     this.bannerFile = file;
+    this.form.markAsDirty();
     this.bannerPreview.set(URL.createObjectURL(file));
     this.bannerFileName.set(file.name);
     this.bannerCleared.set(false);
@@ -290,6 +282,7 @@ export class EventSectionComponent implements OnInit, OnDestroy {
 
     this.errorMessage.set(null);
     this.regulationFile = file;
+    this.form.markAsDirty();
     this.regulationFileName.set(file.name);
     input.value = '';
   }
@@ -313,6 +306,7 @@ export class EventSectionComponent implements OnInit, OnDestroy {
       delete next[label];
     }
     this.shirtSizes.set(next);
+    this.form.markAsDirty();
   }
 
   shirtDim(label: string, dim: 'widthCm' | 'heightCm'): number | null {
@@ -326,6 +320,7 @@ export class EventSectionComponent implements OnInit, OnDestroy {
     }
     const trimmed = raw.trim();
     const parsed = trimmed === '' ? null : Number(trimmed);
+    this.form.markAsDirty();
     this.shirtSizes.set({
       ...this.shirtSizes(),
       [label]: {
@@ -369,15 +364,13 @@ export class EventSectionComponent implements OnInit, OnDestroy {
     this.customSections.removeAt(index);
   }
 
-  async save(): Promise<void> {
+  async save(destination: string): Promise<void> {
+    if (this.saving() || !this.canSave()) return;
     const updated = await this.persist();
     if (updated) {
-      void this.router.navigateByUrl(this.dashboardPath);
+      this.form.markAsPristine();
+      void this.router.navigateByUrl(destination);
     }
-  }
-
-  backToDashboard(): void {
-    void this.router.navigateByUrl(this.dashboardPath);
   }
 
   private async persist(): Promise<EventDetail | null> {
@@ -391,6 +384,7 @@ export class EventSectionComponent implements OnInit, OnDestroy {
     const controls = this.sectionControls();
     if (controls.some((c) => c.invalid)) {
       controls.forEach((c) => c.markAllAsTouched());
+      this.errorMessage.set('Revise os campos destacados antes de salvar.');
       return null;
     }
 

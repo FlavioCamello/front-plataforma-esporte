@@ -1,7 +1,8 @@
-import { CurrencyPipe, DatePipe, DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { CurrencyPipe, DatePipe, DOCUMENT, isPlatformBrowser, registerLocaleData } from '@angular/common';
+import pt from '@angular/common/locales/pt';
 import { HttpErrorResponse, HttpResponse } from '@angular/common/http';
-import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, LOCALE_ID, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { FormBuilder, FormGroupDirective, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -22,6 +23,8 @@ import {
 import { RegistrationsApiService } from '../../../../core/registrations/registrations-api.service';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
 
+registerLocaleData(pt);
+
 interface FinanceSection {
   key: string;
   title: string;
@@ -32,6 +35,7 @@ interface FinanceSection {
 @Component({
   selector: 'app-event-finance',
   standalone: true,
+  providers: [{ provide: LOCALE_ID, useValue: 'pt-BR' }],
   imports: [
     RouterLink,
     CurrencyPipe,
@@ -58,6 +62,8 @@ export class EventFinanceComponent implements OnInit {
 
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly withdrawalError = signal<string | null>(null);
+  readonly receiptError = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
   readonly submitting = signal(false);
   readonly downloadingId = signal<string | null>(null);
@@ -78,6 +84,25 @@ export class EventFinanceComponent implements OnInit {
   });
 
   readonly canWithdraw = computed(() => (this.payout()?.availableAmount ?? 0) > 0);
+
+  readonly releasePreviewSize = 2;
+  readonly showAllReleases = signal(false);
+  readonly heldReleases = computed(() => {
+    const today = brazilDay(new Date().toISOString());
+    const tomorrow = addDays(today, 1);
+    const date = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      dateStyle: 'short',
+    });
+    return (this.payout()?.heldCardReleases ?? []).map(item => {
+      const day = brazilDay(item.availableAtUtc);
+      const prefix = day === today ? 'Hoje, ' : day === tomorrow ? 'Amanhã, ' : '';
+      return { ...item, dateLabel: prefix + date.format(new Date(item.availableAtUtc)) };
+    });
+  });
+  readonly visibleReleases = computed(() =>
+    this.showAllReleases() ? this.heldReleases() : this.heldReleases().slice(0, this.releasePreviewSize)
+  );
 
   readonly sections = computed<FinanceSection[]>(() => {
     const f = this.finance();
@@ -117,6 +142,16 @@ export class EventFinanceComponent implements OnInit {
     return total > 0 ? (confirmed / total) * 100 : 0;
   }
 
+  amountError(): string | null {
+    const value = this.withdrawForm.controls.amount.value;
+    if (!value) return null;
+    const amount = this.parseBrl(value);
+    if (!Number.isFinite(amount) || amount <= 0) return 'Informe um valor maior que zero.';
+    return amount > (this.payout()?.availableAmount ?? 0)
+      ? 'O valor ultrapassa o saldo disponível.'
+      : null;
+  }
+
   statusLabel(status: string): string {
     switch (status) {
       case 'Requested':
@@ -131,7 +166,7 @@ export class EventFinanceComponent implements OnInit {
   }
 
   async downloadReceipt(item: WithdrawalRequestDto): Promise<void> {
-    this.errorMessage.set(null);
+    this.receiptError.set(null);
     this.downloadingId.set(item.id);
     try {
       const response = await firstValueFrom(
@@ -139,18 +174,20 @@ export class EventFinanceComponent implements OnInit {
       ).catch((err) => mapAuthHttpError(err, 'Não foi possível baixar o comprovante.'));
       this.saveReceipt(response, item.receiptFileName || 'comprovante-saque');
     } catch (error) {
-      this.errorMessage.set(await receiptErrorMessage(error));
+      this.receiptError.set(await receiptErrorMessage(error));
     } finally {
       this.downloadingId.set(null);
     }
   }
 
   fillMax(): void {
+    this.clearWithdrawalMessages();
     const max = this.payout()?.availableAmount ?? 0;
     this.withdrawForm.controls.amount.setValue(max > 0 ? this.formatBrl(max) : '');
   }
 
   onAmountInput(event: Event): void {
+    this.clearWithdrawalMessages();
     const input = event.target as HTMLInputElement;
     const digits = input.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
     const formatted = digits ? this.formatBrl(Number(digits) / 100) : '';
@@ -158,34 +195,25 @@ export class EventFinanceComponent implements OnInit {
     input.value = formatted;
   }
 
-  async submitWithdrawal(): Promise<void> {
+  private clearWithdrawalMessages(): void {
     this.successMessage.set(null);
-    this.errorMessage.set(null);
+    this.withdrawalError.set(null);
+  }
 
-    const payout = this.payout();
+  async submitWithdrawal(form: FormGroupDirective): Promise<void> {
+    if (this.submitting() || !this.canWithdraw() || this.withdrawForm.invalid || this.amountError()) return;
+    this.clearWithdrawalMessages();
     const amount = this.parseBrl(this.withdrawForm.controls.amount.value);
-
-    if (!payout || !Number.isFinite(amount) || amount <= 0) {
-      this.errorMessage.set('Informe o valor que deseja sacar.');
-      return;
-    }
-    if (amount > payout.availableAmount) {
-      this.errorMessage.set('O valor não pode ser maior que o disponível para saque.');
-      return;
-    }
-
     this.submitting.set(true);
     try {
       const updated = await firstValueFrom(
         this.registrationsApi.requestWithdrawal(this.eventId, amount)
       ).catch((err) => mapAuthHttpError(err, 'Não foi possível solicitar o saque.'));
       this.payout.set(updated);
-      this.withdrawForm.reset({ amount: '' });
-      this.withdrawForm.markAsPristine();
-      this.withdrawForm.markAsUntouched();
-      this.successMessage.set('Pedido de saque enviado. A plataforma vai analisar o repasse.');
+      form.resetForm({ amount: '' });
+      this.successMessage.set(`Saque de ${this.formatBrl(amount)} solicitado. Acompanhe o repasse no histórico.`);
     } catch (error) {
-      this.errorMessage.set(getAuthErrorMessage(error));
+      this.withdrawalError.set(getAuthErrorMessage(error));
     } finally {
       this.submitting.set(false);
     }
@@ -253,6 +281,21 @@ function fileNameFromDisposition(header: string | null): string | null {
   }
   const ascii = /filename="?([^";]+)"?/i.exec(header);
   return ascii?.[1] ?? null;
+}
+
+function brazilDay(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
+function addDays(isoDay: string, days: number): string {
+  const [year, month, day] = isoDay.split('-').map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  return next.toISOString().slice(0, 10);
 }
 
 async function receiptErrorMessage(error: unknown): Promise<string> {

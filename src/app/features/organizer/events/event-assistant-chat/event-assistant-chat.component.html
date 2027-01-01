@@ -1,0 +1,113 @@
+<section class="screen" aria-label="Assistente do evento">
+  <header class="top">
+    <a mat-button class="back" [routerLink]="backLink()">
+      <mat-icon>arrow_back</mat-icon>
+      {{ backLabel() }}
+    </a>
+    <div class="titles">
+      <p class="kicker">Assistente</p>
+      <h1>Conversar para preencher o evento</h1>
+      <p class="hint">A IA grava o rascunho. Publicar continua com você. Fotos ficam no formulário.</p>
+    </div>
+    <div class="meta">
+      @if (quotaLabel()) {
+        <span class="quota">{{ quotaLabel() }}</span>
+      }
+      @if (currentEventId()) {
+        <a mat-stroked-button [routerLink]="'/home/eventos/' + currentEventId()">Ver painel</a>
+      }
+    </div>
+  </header>
+
+  @if (session()?.readOnlyReason) {
+    <p class="warn">{{ session()!.readOnlyReason }}</p>
+  }
+
+  <div class="thread" #thread role="log" aria-live="polite">
+    @if (loading()) {
+      <p class="status">Abrindo conversa…</p>
+    } @else if (!messages().length) {
+      <div class="empty">
+        <h2>Pode começar pelo essencial</h2>
+        <p>Diga nome, modalidade, data, local, provas e preço, se já souber. O que não for dito fica em branco.</p>
+        <div class="starters">
+          @for (starter of starters; track starter) {
+            <button type="button" (click)="useStarter(starter)">{{ starter }}</button>
+          }
+        </div>
+      </div>
+    } @else {
+      @for (message of messages(); track trackMessage($index, message)) {
+        <article [class.mine]="message.role === 'user'">
+          <p class="who">{{ message.role === 'user' ? 'Você' : 'Assistente' }}</p>
+          @for (block of blocks(message); track $index) {
+            @if (block.kind === 'li') {
+              <p class="li">
+                @for (part of block.parts; track $index) {
+                  @if (part.bold) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} }
+                }
+              </p>
+            } @else {
+              <p>
+                @for (part of block.parts; track $index) {
+                  @if (part.bold) { <strong>{{ part.text }}</strong> } @else { {{ part.text }} }
+                }
+              </p>
+            }
+          }
+        </article>
+      }
+      @if (sending()) {
+        <p class="status">O assistente está preenchendo o rascunho…</p>
+      }
+    }
+  </div>
+
+  @if (listening()) {
+    <p class="listen" role="status">Gravando… fale e toque de novo no microfone para transcrever.</p>
+  } @else if (transcribing()) {
+    <p class="listen" role="status">Transcrevendo a fala…</p>
+  }
+
+  @if (errorMessage()) {
+    <p class="error" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <form class="composer" (ngSubmit)="send()">
+    <label class="sr" for="assistant-draft">Mensagem</label>
+    <textarea
+      id="assistant-draft"
+      rows="1"
+      maxlength="4000"
+      [ngModel]="draft()"
+      (ngModelChange)="draft.set($event)"
+      name="draft"
+      [disabled]="sending() || loading() || transcribing() || !session() || !canWrite()"
+      placeholder="Escreva ou fale o que já sabe do evento"
+    ></textarea>
+    <div class="actions">
+      <button
+        mat-icon-button
+        type="button"
+        class="mic"
+        [class.hot]="listening()"
+        (click)="toggleMic()"
+        [disabled]="sending() || transcribing() || !micAvailable() || !canWrite()"
+        [attr.aria-pressed]="listening()"
+        [attr.aria-label]="listening() ? 'Parar e transcrever' : 'Falar para transcrever'"
+      >
+        <mat-icon>{{ listening() ? 'mic' : 'mic_none' }}</mat-icon>
+      </button>
+      @if (session()?.eventId && canWrite()) {
+        <label class="pdf">
+          <mat-icon>picture_as_pdf</mat-icon>
+          PDF
+          <input type="file" accept="application/pdf" (change)="onPdfSelected($event)" [disabled]="sending() || !canWrite()" />
+        </label>
+      }
+      <button mat-flat-button color="primary" type="submit" [disabled]="sending() || transcribing() || !draft().trim() || !session() || !canWrite()">
+        {{ sending() ? 'Enviando…' : 'Enviar' }}
+      </button>
+    </div>
+  </form>
+</section>

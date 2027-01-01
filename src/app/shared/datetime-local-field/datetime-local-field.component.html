@@ -1,0 +1,59 @@
+<div class="datetime-field">
+  <div class="date-slot">
+    <mat-form-field appearance="outline">
+      <mat-label>{{ label() }}</mat-label>
+      <input
+        matInput
+        [value]="dateText()"
+        [disabled]="disabled()"
+        [required]="required()"
+        placeholder="dd/mm/aaaa"
+        inputmode="numeric"
+        maxlength="10"
+        autocomplete="off"
+        (input)="onDateInput(($any($event.target).value))"
+        (blur)="markTouched()"
+      />
+      <mat-datepicker-toggle
+        matIconSuffix
+        [for]="picker"
+        [disabled]="disabled()"
+        aria-label="Escolher data no calendário"
+      />
+      <mat-datepicker #picker [touchUi]="touchUi()" />
+      @if (dateInvalid()) {
+        <mat-error>Use a data no formato dd/mm/aaaa</mat-error>
+      }
+    </mat-form-field>
+    <input
+      class="picker-bind"
+      [matDatepicker]="picker"
+      [formControl]="pickerControl"
+      (dateChange)="onDatePicked($event.value ?? null)"
+      tabindex="-1"
+      aria-hidden="true"
+    />
+  </div>
+
+  <mat-form-field appearance="outline">
+    <mat-label>Horário</mat-label>
+    <input
+      matInput
+      [value]="timeText()"
+      [disabled]="disabled()"
+      [required]="required()"
+      placeholder="hh:mm"
+      inputmode="numeric"
+      maxlength="5"
+      autocomplete="off"
+      (input)="onTimeInput(($any($event.target).value))"
+      (blur)="markTouched()"
+    />
+    @if (timeInvalid()) {
+      <mat-error>Use o horário no formato hh:mm</mat-error>
+    }
+  </mat-form-field>
+</div>
+@if (hint() && !dateInvalid() && !timeInvalid()) {
+  <p class="datetime-hint">{{ hint() }}</p>
+}

@@ -1,0 +1,16 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  max-width: 46rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.gate {
+  background: var(--brand-white);
+  border-radius: var(--brand-radius);
+  padding: 1.1rem;
+}

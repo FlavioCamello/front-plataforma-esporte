@@ -1,0 +1,108 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+.screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  background: var(--brand-white);
+  border: 1px solid color-mix(in srgb, var(--brand-night) 12%, transparent);
+  border-radius: var(--brand-radius);
+  overflow: hidden;
+}
+.top { flex: none; padding: 0.7rem 0.9rem 0.85rem; border-bottom: 1px solid color-mix(in srgb, var(--brand-night) 10%, transparent); }
+.back { margin-left: -0.4rem; }
+.kicker { margin: 0.35rem 0 0; font-size: 0.78rem; font-weight: 700; color: var(--brand-pulse-dark); }
+h1 { margin: 0.15rem 0 0.3rem; font-size: clamp(1.55rem, 5vw, 2rem); line-height: 1.05; }
+.hint, .status, .empty p { margin: 0; color: color-mix(in srgb, var(--brand-night) 68%, transparent); line-height: 1.45; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.7rem; }
+.quota { font-size: 0.8rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--brand-sand); }
+.thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem;
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  background: var(--brand-sand);
+}
+.empty { background: var(--brand-white); border-radius: 14px; padding: 1rem; display: grid; gap: 0.55rem; }
+.empty h2 { margin: 0; font-size: 1.35rem; }
+.starters { display: grid; gap: 0.45rem; }
+.starters button {
+  text-align: left;
+  min-height: 44px;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--brand-night) 14%, transparent);
+  background: var(--brand-sand);
+  font: inherit;
+  cursor: pointer;
+}
+article { max-width: 92%; background: var(--brand-white); border-radius: 14px; padding: 0.55rem 0.75rem; }
+article.mine { justify-self: end; background: color-mix(in srgb, var(--brand-court) 42%, white); }
+.who { margin: 0 0 0.18rem; font-size: 0.7rem; font-weight: 700; color: var(--brand-pulse-dark); }
+article p { margin: 0.12rem 0 0; white-space: pre-wrap; line-height: 1.4; font-size: 0.9rem; }
+.li { padding-left: 0.9rem; position: relative; }
+.li::before { content: '•'; position: absolute; left: 0; }
+.composer {
+  flex: none;
+  padding: 0.5rem 0.75rem calc(0.5rem + var(--app-safe-bottom));
+  border-top: 1px solid color-mix(in srgb, var(--brand-night) 10%, transparent);
+  background: var(--brand-white);
+}
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--brand-night) 18%, transparent);
+  border-radius: 12px;
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  font-size: 0.92rem;
+  resize: none;
+  min-height: 2.6rem;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-top: 0.35rem; }
+.actions .mat-mdc-icon-button {
+  --mdc-icon-button-state-layer-size: 36px;
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+}
+.actions .mat-mdc-icon-button .mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+.actions button[type='submit'] {
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 0.85rem;
+  font-size: 0.86rem;
+}
+.pdf {
+  display: inline-flex; align-items: center; gap: 0.2rem; min-height: 36px; padding: 0 0.5rem;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--brand-night) 16%, transparent);
+  cursor: pointer; font-size: 0.8rem; font-weight: 600;
+}
+.pdf mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.pdf input { display: none; }
+.warn, .error, .listen { margin: 0; padding: 0.55rem 0.9rem; }
+.warn, .listen { color: var(--brand-pulse-dark); background: color-mix(in srgb, var(--brand-pulse) 10%, white); }
+.error { color: var(--brand-pulse-dark); }
+.mic.hot { color: var(--brand-pulse-dark); background: color-mix(in srgb, var(--brand-pulse) 16%, white); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 719px) {
+  .top { padding: 0.55rem 0.8rem 0.7rem; }
+  h1 { font-size: 1.4rem; }
+  .hint { font-size: 0.86rem; }
+}

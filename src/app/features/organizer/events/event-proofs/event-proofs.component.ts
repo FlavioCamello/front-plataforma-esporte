@@ -15,11 +15,15 @@ import { EventsApiService } from '../../../../core/events/events-api.service';
 import { ImageUploadService } from '../../../../core/events/image-upload.service';
 import { EventDetail, UpdateEventRequest } from '../../../../core/models/event.model';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
+import { DatetimeLocalFieldComponent } from '../../../../shared/datetime-local-field/datetime-local-field.component';
+import { EventEditorComponent } from '../event-editor/event-editor.component';
+import { EventAssistantLaunchComponent } from '../event-assistant-launch/event-assistant-launch.component';
 
 @Component({
   selector: 'app-event-proofs',
   standalone: true,
   imports: [
+    EventEditorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatCardModule,
@@ -28,6 +32,8 @@ import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
     MatFormFieldModule,
     MatInputModule,
     MatCheckboxModule,
+    DatetimeLocalFieldComponent,
+    EventAssistantLaunchComponent,
   ],
   templateUrl: './event-proofs.component.html',
   styleUrl: './event-proofs.component.scss',
@@ -71,6 +77,7 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     return ids;
   });
   readonly copyPickerIndex = signal<number | null>(null);
+  readonly expandedProofs = signal<Record<number, boolean>>({});
 
   readonly form = this.fb.nonNullable.group({
     proofs: this.fb.array([] as ReturnType<EventProofsComponent['createProofGroup']>[]),
@@ -104,7 +111,9 @@ export class EventProofsComponent implements OnInit, OnDestroy {
         lots: [{ name: '1º lote', price: 0 }],
       })
     );
-    this.revealProof(this.proofs.length - 1);
+    const index = this.proofs.length - 1;
+    this.expandedProofs.update((current) => ({ ...current, [index]: true }));
+    this.revealProof(index);
   }
 
   /** A prova nova nasce no fim da lista; sem isso o botão fica no topo e ela passa despercebida. */
@@ -132,6 +141,7 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     this.clearPreview(index);
     this.proofs.removeAt(index);
     this.reindexPreviewsAfterRemove(index);
+    this.reindexExpandedAfterRemove(index);
     if (this.copyPickerIndex() === index) {
       this.copyPickerIndex.set(null);
     }
@@ -158,6 +168,35 @@ export class EventProofsComponent implements OnInit, OnDestroy {
   proofName(index: number): string {
     const name = String(this.proofs.at(index).get('name')?.value ?? '').trim();
     return name || `Prova ${index + 1}`;
+  }
+
+  isProofExpanded(index: number): boolean {
+    return this.expandedProofs()[index] === true;
+  }
+
+  toggleProof(index: number): void {
+    this.expandedProofs.update((current) => ({
+      ...current,
+      [index]: !current[index],
+    }));
+  }
+
+  lotPrice(proofIndex: number, lotIndex: number): string {
+    const price = Number(this.lotsOf(proofIndex).at(lotIndex).get('price')?.value ?? 0);
+    const safe = Number.isFinite(price) ? price : 0;
+    return safe.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  proofSummary(index: number): string {
+    const lots = this.lotsOf(index).length;
+    const proof = this.proofs.at(index);
+    const categories = proof.get('categoryIds')?.value?.length ?? 0;
+    const capacity = proof.get('capacity')?.value;
+    return [
+      lots === 1 ? '1 lote' : `${lots} lotes`,
+      categories === 1 ? '1 categoria' : `${categories} categorias`,
+      capacity ? `${capacity} vagas` : 'Sem limite de vagas',
+    ].join(' · ');
   }
 
   otherProofsWithLots(destIndex: number): Array<{ index: number; name: string }> {
@@ -317,6 +356,7 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     const url = URL.createObjectURL(file);
     this.routeImageFiles[index] = file;
     this.routeImagePreviews.update((m) => ({ ...m, [index]: url }));
+    this.form.markAsDirty();
     this.routeImageFileNames.update((m) => ({ ...m, [index]: file.name }));
     input.value = '';
   }
@@ -326,11 +366,12 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     this.proofs.at(index).get('routeImageUrl')?.setValue('');
   }
 
-  async save(): Promise<void> {
-    if (!(await this.persist())) {
+  async save(destination: string): Promise<void> {
+    if (this.saving() || !(await this.persist())) {
       return;
     }
-    void this.router.navigateByUrl(this.dashboardPath());
+    this.form.markAsPristine();
+    void this.router.navigateByUrl(destination);
   }
 
   private async persist(): Promise<boolean> {
@@ -348,6 +389,8 @@ export class EventProofsComponent implements OnInit, OnDestroy {
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.expandInvalidProofs();
+      this.errorMessage.set('Revise os campos destacados nas provas e nos lotes.');
       return false;
     }
 
@@ -373,10 +416,6 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     } finally {
       this.saving.set(false);
     }
-  }
-
-  back(): void {
-    void this.router.navigateByUrl(this.dashboardPath());
   }
 
   private async load(): Promise<void> {
@@ -426,6 +465,36 @@ export class EventProofsComponent implements OnInit, OnDestroy {
     } else {
       this.form.enable({ emitEvent: false });
     }
+
+    const expanded: Record<number, boolean> = {};
+    if (this.proofs.length === 1) {
+      expanded[0] = true;
+    }
+    this.expandedProofs.set(expanded);
+  }
+
+  private expandInvalidProofs(): void {
+    const next = { ...this.expandedProofs() };
+    this.proofs.controls.forEach((ctrl, index) => {
+      if (ctrl.invalid) {
+        next[index] = true;
+      }
+    });
+    this.expandedProofs.set(next);
+  }
+
+  private reindexExpandedAfterRemove(removedIndex: number): void {
+    const current = this.expandedProofs();
+    const next: Record<number, boolean> = {};
+    for (const [key, value] of Object.entries(current)) {
+      const index = Number(key);
+      if (index < removedIndex) {
+        next[index] = value;
+      } else if (index > removedIndex) {
+        next[index - 1] = value;
+      }
+    }
+    this.expandedProofs.set(next);
   }
 
   private createProofGroup(initial?: {

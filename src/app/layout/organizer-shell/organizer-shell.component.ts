@@ -61,6 +61,9 @@ export class OrganizerShellComponent {
     return path === '/e' || path.startsWith('/e/') || path.startsWith('/previa');
   });
 
+  /** Tela da conversa: o miolo não rola; só o histórico do chat. */
+  readonly isChat = computed(() => this.url().split('?')[0].endsWith('/assistente'));
+
   readonly loginQuery = computed(() => {
     const path = this.url().split('?')[0];
     if (path.startsWith('/auth/')) {

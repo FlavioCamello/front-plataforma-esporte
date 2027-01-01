@@ -125,6 +125,12 @@
   background: var(--brand-ink);
 }
 
+.organizer-content.chat {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 a.active {
   background: rgba(255, 78, 58, 0.12);
 }

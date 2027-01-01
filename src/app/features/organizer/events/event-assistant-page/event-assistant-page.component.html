@@ -1,0 +1,13 @@
+@if (isAdmin()) {
+  <section class="gate">
+    <p>O assistente fica disponível só para o organizador do evento.</p>
+    <a mat-button [routerLink]="backLink()">{{ backLabel() }}</a>
+  </section>
+} @else {
+  <app-event-assistant-chat
+    [eventId]="eventId"
+    [backLink]="backLink()"
+    [backLabel]="backLabel()"
+    (eventCreated)="onEventCreated($event)"
+  />
+}

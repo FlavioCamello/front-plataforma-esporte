@@ -12,28 +12,9 @@
     </mat-card-content>
   </mat-card>
 } @else {
-  <nav class="section-nav">
-    <a mat-button class="back-link" [routerLink]="dashboardPath">
-      <mat-icon>arrow_back</mat-icon>
-      Painel do evento
-    </a>
-    <a mat-button [routerLink]="dashboardPath + '/revisao'">
-      <mat-icon>fact_check</mat-icon>
-      Revisão e prévia
-    </a>
-  </nav>
-
-  <mat-card>
-    <mat-card-header>
-      <mat-card-title>{{ sectionInfo.title }}</mat-card-title>
-      <mat-card-subtitle>{{ event()?.name }} · {{ sectionInfo.subtitle }}</mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      @if (errorMessage()) {
-        <p class="error" role="alert">{{ errorMessage() }}</p>
-      }
-
+  <app-event-editor [event]="event()!" [section]="section" [form]="form" [editable]="canSave()"
+    [saving]="saving()" [error]="errorMessage()" (save)="save($event)">
+    <div class="fields">
       @if (isCancelled()) {
         <p class="warn">Este evento foi cancelado e não pode ser editado.</p>
       } @else if (lockedWhenClosed()) {
@@ -45,7 +26,7 @@
       <form [formGroup]="form">
         @switch (section) {
           @case ('general') {
-            <h3>Identidade</h3>
+            <h2><mat-icon>image</mat-icon>Nome e capa</h2>
             <div class="grid">
               <mat-form-field appearance="outline">
                 <mat-label>Nome do evento</mat-label>
@@ -55,37 +36,50 @@
                 }
               </mat-form-field>
 
-              <mat-form-field appearance="outline">
-                <mat-label>Modalidade</mat-label>
-                <mat-select formControlName="sportType">
+              <div class="full">
+                <p class="field-label" id="sport-label">Modalidade</p>
+                <div class="sport-chips" role="radiogroup" aria-labelledby="sport-label">
                   @for (opt of sportTypes; track opt.value) {
-                    <mat-option [value]="opt.value">{{ opt.label }}</mat-option>
+                    <button
+                      type="button"
+                      role="radio"
+                      [class.selected]="form.controls.sportType.value === opt.value"
+                      [attr.aria-checked]="form.controls.sportType.value === opt.value"
+                      [disabled]="isClosed() || isCancelled()"
+                      (click)="selectSport(opt.value)"
+                    >
+                      {{ opt.label }}
+                    </button>
                   }
-                </mat-select>
-              </mat-form-field>
+                </div>
+              </div>
 
               <div class="full image-block">
                 <p class="field-label">Imagem do evento (capa)</p>
                 <p class="section-help">
-                  Arte principal da página do evento (JPEG, PNG ou WEBP, até 5 MB). A capa usa
-                  enquadramento fixo — o centro da imagem é o que mais aparece. Evite texto importante
-                  nas bordas.
+                  JPEG, PNG ou WEBP de até 5 MB. A capa aparece no painel e na página pública.
                 </p>
+                @if (bannerDisplayImage(); as imgSrc) {
+                  <img [src]="imgSrc" alt="Capa do evento" class="banner-preview" />
+                } @else {
+                  <div class="empty cover-empty">
+                    <p>Nenhuma capa ainda.</p>
+                    <p class="hint">Uma imagem horizontal ajuda o atleta a reconhecer o evento.</p>
+                  </div>
+                }
                 <div class="image-row">
                   <div class="image-picker">
                     @if (!isClosed() && !isCancelled()) {
                       <label class="file-button">
                         <mat-icon>upload</mat-icon>
-                        Escolher imagem
-                        <input type="file" accept="image/*" (change)="onBannerSelected($event)" hidden />
+                        {{ bannerDisplayImage() ? 'Trocar imagem' : 'Escolher imagem' }}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onBannerSelected($event)" />
                       </label>
                     }
                     @if (bannerFileName()) {
-                      <span class="file-name">{{ bannerFileName() }} (local — ainda não enviado)</span>
+                      <span class="file-name">{{ bannerFileName() }} · Envio ao salvar</span>
                     } @else if (form.controls.bannerUrl.value) {
                       <span class="file-name">Imagem já salva no evento</span>
-                    } @else {
-                      <span class="file-name muted">Nenhuma imagem</span>
                     }
                     @if (bannerDisplayImage() && !isClosed() && !isCancelled()) {
                       <button mat-button type="button" color="warn" (click)="clearBanner()">
@@ -93,39 +87,39 @@
                       </button>
                     }
                   </div>
-                  @if (bannerDisplayImage(); as imgSrc) {
-                    <img [src]="imgSrc" alt="Capa do evento" class="banner-preview" />
-                  }
                 </div>
               </div>
             </div>
 
-            <h3>Data e inscrições</h3>
+            <h2><mat-icon>event</mat-icon>Datas e inscrições</h2>
             <div class="grid">
-              <mat-form-field appearance="outline">
-                <mat-label>Início do evento</mat-label>
-                <input matInput type="datetime-local" formControlName="startsAtLocal" />
-              </mat-form-field>
+              <app-datetime-local-field
+                class="full"
+                formControlName="startsAtLocal"
+                label="Início do evento"
+              />
 
-              <mat-form-field appearance="outline">
-                <mat-label>Término (opcional)</mat-label>
-                <input matInput type="datetime-local" formControlName="endsAtLocal" />
-                <mat-hint>Deixe vazio se o evento é em um só dia</mat-hint>
-              </mat-form-field>
+              <app-datetime-local-field
+                class="full"
+                formControlName="endsAtLocal"
+                label="Término (opcional)"
+                hint="Deixe o término em branco se o evento acontece em um só dia."
+              />
 
-              <mat-form-field appearance="outline">
-                <mat-label>Inscrições até</mat-label>
-                <input matInput type="datetime-local" formControlName="registrationClosesAtLocal" />
-              </mat-form-field>
+              <app-datetime-local-field
+                class="full"
+                formControlName="registrationClosesAtLocal"
+                label="Inscrições até"
+              />
 
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" class="full">
                 <mat-label>Vagas totais (opcional)</mat-label>
                 <input matInput type="number" formControlName="capacity" min="0" />
-                <mat-hint>Teto geral. O público só vê “Esgotado”, sem o número</mat-hint>
+                <mat-hint>Os atletas veem apenas se as vagas esgotaram.</mat-hint>
               </mat-form-field>
             </div>
 
-            <h3>Local</h3>
+            <h2><mat-icon>place</mat-icon>Endereço do evento</h2>
             <div class="grid">
               <mat-form-field appearance="outline" class="full">
                 <mat-label>Local (nome)</mat-label>
@@ -159,7 +153,12 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>UF</mat-label>
-                <input matInput formControlName="state" maxlength="2" />
+                <mat-select formControlName="state">
+                  <mat-option value="">—</mat-option>
+                  @for (item of brazilStates; track item.uf) {
+                    <mat-option [value]="item.uf">{{ item.uf }} — {{ item.name }}</mat-option>
+                  }
+                </mat-select>
               </mat-form-field>
 
               <mat-form-field appearance="outline">
@@ -178,7 +177,7 @@
               </mat-form-field>
             </div>
 
-            <h3>Contato</h3>
+            <h2><mat-icon>alternate_email</mat-icon>Contato para os atletas</h2>
             <div class="grid">
               <mat-form-field appearance="outline">
                 <mat-label>E-mail de contato</mat-label>
@@ -196,10 +195,7 @@
           }
 
           @case ('content') {
-            <h3>Descrição</h3>
-            <p class="section-help">
-              Use a barra para negrito, lista, link e subtítulo. Textos já salvos continuam iguais.
-            </p>
+            <h2><mat-icon>article</mat-icon>Apresentação do evento</h2>
             <app-markdown-editor
               formControlName="description"
               label="Sobre o evento"
@@ -208,10 +204,9 @@
             />
 
             <div class="module">
-              <mat-slide-toggle formControlName="routeEnabled">Percurso (descrição)</mat-slide-toggle>
+              <mat-slide-toggle formControlName="routeEnabled">Descrever o percurso</mat-slide-toggle>
               <p class="module-help">
-                Texto sobre o trajeto (tipo de piso, altimetria, pontos de hidratação…). Aparece na
-                página pública. As imagens/mapas do percurso ficam em <strong>Provas e lotes</strong>.
+                Informe o tipo de piso, a altimetria e os pontos de hidratação. Adicione mapas em <strong>Provas e lotes</strong>.
               </p>
               @if (form.controls.routeEnabled.value) {
                 <mat-form-field appearance="outline" class="full">
@@ -226,7 +221,8 @@
               }
             </div>
 
-            <h3>Regulamento</h3>
+            <h2><mat-icon>description</mat-icon>Regulamento</h2>
+            <p class="section-help">Escreva as regras, envie um PDF ou informe o link do regulamento.</p>
             <app-markdown-editor
               formControlName="regulationText"
               label="Texto do regulamento"
@@ -235,11 +231,7 @@
             />
 
             <div class="image-block">
-              <p class="field-label">Arquivo do regulamento (PDF)</p>
-              <p class="section-help">
-                Envie o regulamento em PDF (até 10 MB). Na página pública o atleta abre o arquivo
-                direto. Como alternativa, você pode informar uma URL externa abaixo.
-              </p>
+              <p class="field-label">Regulamento em PDF (até 10 MB)</p>
               <div class="image-row">
                 <div class="image-picker">
                   <label class="file-button">
@@ -250,11 +242,10 @@
                       accept="application/pdf"
                       (change)="onRegulationSelected($event)"
                       [disabled]="isClosed() || isCancelled()"
-                      hidden
                     />
                   </label>
                   @if (regulationFileName()) {
-                    <span class="file-name">{{ regulationFileName() }} (local — ainda não enviado)</span>
+                    <span class="file-name">{{ regulationFileName() }} · Envio ao salvar</span>
                   } @else if (form.controls.regulationUrl.value) {
                     <span class="file-name">Regulamento já salvo</span>
                   } @else {
@@ -280,15 +271,14 @@
 
             <div class="grid">
               <mat-form-field appearance="outline" class="full">
-                <mat-label>URL do regulamento (https) — alternativa ao PDF</mat-label>
-                <input matInput formControlName="regulationUrl" />
+                <mat-label>Link do regulamento</mat-label>
+                <input matInput type="url" formControlName="regulationUrl" placeholder="https://" />
               </mat-form-field>
             </div>
 
-            <h3>Seções personalizadas</h3>
+            <h2><mat-icon>add_circle_outline</mat-icon>Seções personalizadas</h2>
             <p class="section-help">
-              Escolha um título sugerido ou crie outro. Cada seção vira um bloco na página pública.
-              Só aparece o que você preencher. Sem PDF aqui — o arquivo fica no regulamento.
+              Adicione informações como programação ou premiação. Só o que você preencher aparecerá na página.
             </p>
             @if (!isCancelled()) {
               <div class="section-actions">
@@ -320,7 +310,7 @@
               }
             }
 
-            @for (ctrl of customSections.controls; track $index; let i = $index) {
+            @for (ctrl of customSections.controls; track ctrl; let i = $index) {
               <div class="category" [formGroup]="$any(ctrl)">
                 <div class="grid">
                   <mat-form-field appearance="outline" class="full">
@@ -349,30 +339,38 @@
                 }
               </div>
             } @empty {
-              <p class="hint">Nenhuma seção extra. Opcional — use se quiser dar mais detalhes.</p>
+              <div class="empty">
+                <p>Nenhuma seção extra.</p>
+                <p class="hint">Opcional — use para programação, premiação ou outros detalhes.</p>
+              </div>
             }
           }
 
           @case ('categories') {
             <p class="section-help">
-              Cada categoria é uma opção de inscrição (ex.: 5K masculino, 10K aberto). Gênero e idade
-              ficam aqui; o preço fica nos <strong>lotes de cada prova</strong>.
+              Crie as opções de inscrição, como Geral e 60+. Defina o preço em <strong>Provas e lotes</strong>.
             </p>
-            @if (canEditCategories()) {
+            @if (canEditCategories() && categories.length) {
               <div class="section-actions">
-                <button mat-stroked-button type="button" (click)="addCategory()">
+                <button mat-flat-button color="primary" type="button" (click)="addCategory()">
                   <mat-icon>add</mat-icon>
                   Adicionar categoria
                 </button>
               </div>
             }
 
-            @for (ctrl of categories.controls; track $index; let i = $index) {
+            @for (ctrl of categories.controls; track ctrl; let i = $index) {
               <div class="category" [formGroup]="$any(ctrl)">
+                <div class="cat-head">
+                  <h3>{{ ctrl.get('name')?.value || 'Nova categoria' }}</h3>
+                  @if (ctrl.get('discountPercent')?.value) {
+                    <span class="discount">−{{ ctrl.get('discountPercent')?.value }}%</span>
+                  }
+                </div>
                 <div class="grid">
                   <mat-form-field appearance="outline">
-                    <mat-label>Nome</mat-label>
-                    <input matInput formControlName="name" placeholder="Ex.: 5K" />
+                    <mat-label>Nome da categoria</mat-label>
+                    <input matInput formControlName="name" placeholder="Ex.: Geral" />
                   </mat-form-field>
                   <mat-form-field appearance="outline">
                     <mat-label>Gênero</mat-label>
@@ -404,47 +402,54 @@
                   </mat-form-field>
                 </div>
                 <details class="advanced" [open]="hasCategoryAdvanced($any(ctrl))">
-                  <summary>Opções avançadas</summary>
+                  <summary>Vagas e prazos específicos</summary>
                   <div class="grid advanced-grid">
                     <mat-form-field appearance="outline">
                       <mat-label>Vagas desta categoria</mat-label>
                       <input matInput type="number" formControlName="capacity" min="1" />
                       <mat-hint>Em branco = sem teto. Na página pública aparece só “Esgotado”.</mat-hint>
                     </mat-form-field>
-                    <mat-form-field appearance="outline">
-                      <mat-label>Inscrições abrem em</mat-label>
-                      <input matInput type="datetime-local" formControlName="registrationOpensAtLocal" />
-                    </mat-form-field>
-                    <mat-form-field appearance="outline">
-                      <mat-label>Inscrições fecham em</mat-label>
-                      <input
-                        matInput
-                        type="datetime-local"
-                        formControlName="registrationClosesAtLocal"
-                      />
-                      <mat-hint>Não pode passar do prazo geral de inscrições.</mat-hint>
-                    </mat-form-field>
+                    <app-datetime-local-field
+                      class="full"
+                      formControlName="registrationOpensAtLocal"
+                      label="Inscrições abrem em"
+                    />
+                    <app-datetime-local-field
+                      class="full"
+                      formControlName="registrationClosesAtLocal"
+                      label="Inscrições fecham em"
+                      hint="O prazo da categoria não pode passar do prazo geral de inscrições."
+                    />
                   </div>
                 </details>
                 @if (canEditCategories()) {
                   <button mat-button color="warn" type="button" (click)="removeCategory(i)">
-                    Remover
+                    Remover categoria
                   </button>
                 }
               </div>
             } @empty {
-              <p class="hint">Nenhuma categoria ainda. Adicione ao menos uma antes de criar as provas.</p>
+              <div class="empty">
+                <p>Nenhuma categoria ainda.</p>
+                <p class="hint">Comece com Geral e, se precisar, crie 60+, PCD ou outras opções.</p>
+                @if (canEditCategories()) {
+                  <button mat-flat-button color="primary" type="button" (click)="addCategory()">
+                    Adicionar a primeira categoria
+                  </button>
+                }
+              </div>
             }
           }
 
           @case ('kit') {
+            <p class="section-help">Esta etapa é opcional. Ligue só o que o atleta deve ver na página.</p>
             @if (!canEditModules()) {
               <p class="hint">O kit não pode ser alterado neste status.</p>
             }
             <div class="module">
-              <mat-slide-toggle formControlName="kitEnabled">Kit do atleta</mat-slide-toggle>
+              <mat-slide-toggle formControlName="kitEnabled">Oferecer kit ao atleta</mat-slide-toggle>
               <p class="module-help">
-                Lista o que o inscrito recebe (camiseta, medalha, número…). Aparece na página pública.
+                Mostre na página do evento o que cada participante recebe.
               </p>
               @if (form.controls.kitEnabled.value) {
                 <mat-form-field appearance="outline" class="full">
@@ -463,7 +468,7 @@
 
                 <mat-slide-toggle formControlName="shirtEnabled">Tabela de medidas de camiseta</mat-slide-toggle>
                 <p class="module-help">
-                  Se o kit inclui camiseta, marque os tamanhos. Na inscrição o atleta escolhe o tamanho.
+                  O atleta escolhe o tamanho durante a inscrição.
                 </p>
                 @if (form.controls.shirtEnabled.value) {
                   <p class="module-help">
@@ -539,18 +544,19 @@
           }
 
           @case ('settings') {
+            <p class="section-help">Links extras da página pública. Preencha apenas o que quiser divulgar.</p>
             <div class="module">
-              <mat-slide-toggle formControlName="socialEnabled">Site e redes</mat-slide-toggle>
-              <p class="module-help">Links do site e Instagram do evento na página pública.</p>
+              <mat-slide-toggle formControlName="socialEnabled">Exibir links na página do evento</mat-slide-toggle>
+              <p class="module-help">Preencha apenas os canais que deseja divulgar.</p>
               @if (form.controls.socialEnabled.value) {
                 <div class="grid">
                   <mat-form-field appearance="outline">
-                    <mat-label>Website (https)</mat-label>
-                    <input matInput formControlName="websiteUrl" />
+                    <mat-label>Site do evento</mat-label>
+                    <input matInput type="url" formControlName="websiteUrl" placeholder="https://" />
                   </mat-form-field>
                   <mat-form-field appearance="outline">
-                    <mat-label>Instagram (https)</mat-label>
-                    <input matInput formControlName="instagramUrl" />
+                    <mat-label>Instagram</mat-label>
+                    <input matInput type="url" formControlName="instagramUrl" placeholder="https://instagram.com/..." />
                   </mat-form-field>
                 </div>
               }
@@ -558,23 +564,8 @@
           }
         }
 
-        <div class="actions">
-          <button mat-button type="button" (click)="backToDashboard()" [disabled]="saving()">
-            Voltar
-          </button>
-          @if (canSave()) {
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              (click)="save()"
-              [disabled]="saving()"
-            >
-              {{ saving() ? 'Salvando…' : 'Salvar' }}
-            </button>
-          }
-        </div>
       </form>
-    </mat-card-content>
-  </mat-card>
+    </div>
+  </app-event-editor>
+  <app-event-assistant-launch [eventId]="eventId" />
 }

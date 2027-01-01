@@ -18,6 +18,7 @@
       <span class="status" [attr.data-status]="status()">{{ statusLabel() }}</span>
     </div>
     <h1>Revisão e publicação</h1>
+    <p class="event-name">{{ event()!.name }}</p>
     <p class="hint">Confira tudo antes de enviar para análise. Os avisos não impedem o envio.</p>
     @if (showPendingReview()) {
       <p class="hint">Evento em análise. Ele fica fora da vitrine até o admin aprovar.</p>

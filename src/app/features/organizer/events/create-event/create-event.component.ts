@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -12,18 +13,22 @@ import { MatSelectModule } from '@angular/material/select';
 import { getAuthErrorMessage, mapAuthHttpError } from '../../../../core/auth/auth-http.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { EventsApiService } from '../../../../core/events/events-api.service';
+import { BRAZIL_STATES } from '../../../../core/brazil-states';
 import {
   createDisabledModules,
   CreateEventRequest,
   SPORT_TYPE_OPTIONS,
 } from '../../../../core/models/event.model';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
+import { DatetimeLocalFieldComponent } from '../../../../shared/datetime-local-field/datetime-local-field.component';
+import { EventAssistantLaunchComponent } from '../event-assistant-launch/event-assistant-launch.component';
 
 /** UC-37 — criação mínima: o resto do cadastro é feito pelo painel do evento. */
 @Component({
   selector: 'app-create-event',
   standalone: true,
   imports: [
+    DatePipe,
     ReactiveFormsModule,
     RouterLink,
     MatCardModule,
@@ -32,6 +37,8 @@ import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    DatetimeLocalFieldComponent,
+    EventAssistantLaunchComponent,
   ],
   templateUrl: './create-event.component.html',
   styleUrl: './create-event.component.scss',
@@ -44,6 +51,7 @@ export class CreateEventComponent {
 
   readonly homeRoute = USER_HOME_ROUTE;
   readonly sportTypes = SPORT_TYPE_OPTIONS;
+  readonly brazilStates = BRAZIL_STATES;
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -61,11 +69,22 @@ export class CreateEventComponent {
     state: ['', [Validators.required, Validators.maxLength(2)]],
   });
 
+  get locationLabel(): string {
+    const { venueName, city, state } = this.form.controls;
+    return [venueName, city, state].map(field => field.value.trim()).filter(Boolean).join(' · ');
+  }
+
+  selectSport(value: string): void {
+    this.form.controls.sportType.setValue(value);
+    this.form.controls.sportType.markAsDirty();
+  }
+
   cancel(): void {
     void this.router.navigateByUrl(`${this.homeRoute}/eventos`);
   }
 
   async create(): Promise<void> {
+    if (this.loading()) return;
     this.errorMessage.set(null);
 
     if (!this.canCreate()) {
@@ -85,6 +104,7 @@ export class CreateEventComponent {
       const created = await firstValueFrom(this.eventsApi.create(this.buildRequest())).catch((err) =>
         mapAuthHttpError(err, 'Não foi possível criar o evento.')
       );
+      this.form.markAsPristine();
       await this.router.navigateByUrl(`${this.homeRoute}/eventos/${created.id}`);
     } catch (error) {
       this.errorMessage.set(getAuthErrorMessage(error));

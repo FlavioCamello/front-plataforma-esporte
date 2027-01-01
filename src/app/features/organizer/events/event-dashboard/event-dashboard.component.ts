@@ -21,9 +21,11 @@ import {
   EventReadinessSection,
   EventReadinessSectionKey,
   EventReadinessStatus,
+  SPORT_TYPE_OPTIONS,
 } from '../../../../core/models/event.model';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
 import { EVENT_SECTIONS as SECTIONS, EVENT_STATUS_LABELS, EventSectionMeta } from '../event-sections';
+import { EventAssistantLaunchComponent } from '../event-assistant-launch/event-assistant-launch.component';
 
 interface SectionCard extends EventSectionMeta {
   status: EventReadinessStatus;
@@ -33,7 +35,7 @@ interface SectionCard extends EventSectionMeta {
 @Component({
   selector: 'app-event-dashboard',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [RouterLink, MatButtonModule, MatIconModule, EventAssistantLaunchComponent],
   templateUrl: './event-dashboard.component.html',
   styleUrl: './event-dashboard.component.scss',
 })
@@ -99,6 +101,26 @@ export class EventDashboardComponent implements OnInit {
       };
     });
   });
+
+  readonly requiredCards = computed(() => this.cards().filter((card) => card.required));
+  readonly optionalCards = computed(() => this.cards().filter((card) => !card.required));
+  readonly nextPending = computed(
+    () => this.requiredCards().find((card) => card.status !== 'complete') ?? null
+  );
+  readonly placeLine = computed(() => {
+    const ev = this.event();
+    if (!ev) {
+      return '';
+    }
+    return [ev.venueName, ev.address?.city, ev.address?.state].filter(Boolean).join(' · ');
+  });
+  readonly sportLabel = computed(() => {
+    const sport = this.event()?.sportType;
+    return SPORT_TYPE_OPTIONS.find((item) => item.value === sport)?.label ?? '';
+  });
+  readonly cadastroTitle = computed(() =>
+    this.status() === 'Draft' || this.rejectionReason() ? 'Para publicar' : 'Cadastro do evento'
+  );
 
   readonly warningsCount = computed(() => this.readiness()?.warnings?.length ?? 0);
 

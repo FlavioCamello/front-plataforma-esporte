@@ -13,6 +13,11 @@ import {
   PublicEventDetail,
   UpdateEventRequest,
 } from '../models/event.model';
+import {
+  EventAssistantSession,
+  EventAssistantTranscript,
+  EventAssistantTurn,
+} from '../models/event-assistant.model';
 import { normalizeApiBaseUrl } from '../auth/api-base.util';
 
 @Injectable({ providedIn: 'root' })
@@ -95,6 +100,45 @@ export class EventsApiService {
     return this.http.post<EventDetail>(
       `${this.baseUrl}${environment.eventsPath}/${id}/cancel`,
       {}
+    );
+  }
+
+  startAssistantCreateSession(): Observable<EventAssistantSession> {
+    return this.http.post<EventAssistantSession>(
+      `${this.baseUrl}${environment.eventsPath}/assistant/sessions`,
+      {}
+    );
+  }
+
+  startAssistantEventSession(eventId: string): Observable<EventAssistantSession> {
+    return this.http.post<EventAssistantSession>(
+      `${this.baseUrl}${environment.eventsPath}/${eventId}/assistant/sessions`,
+      {}
+    );
+  }
+
+  sendAssistantMessage(sessionId: string, content: string): Observable<EventAssistantTurn> {
+    return this.http.post<EventAssistantTurn>(
+      `${this.baseUrl}${environment.eventsPath}/assistant/sessions/${sessionId}/messages`,
+      { content }
+    );
+  }
+
+  attachAssistantRegulation(sessionId: string, file: File): Observable<EventAssistantTurn> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    return this.http.post<EventAssistantTurn>(
+      `${this.baseUrl}${environment.eventsPath}/assistant/sessions/${sessionId}/regulation`,
+      body
+    );
+  }
+
+  transcribeAssistantAudio(sessionId: string, file: Blob, fileName: string): Observable<EventAssistantTranscript> {
+    const body = new FormData();
+    body.append('file', file, fileName);
+    return this.http.post<EventAssistantTranscript>(
+      `${this.baseUrl}${environment.eventsPath}/assistant/sessions/${sessionId}/audio`,
+      body
     );
   }
 }

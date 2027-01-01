@@ -2,9 +2,12 @@ import { Routes } from '@angular/router';
 
 import { adminGuard } from '../../core/guards/admin.guard';
 import { authGuard } from '../../core/guards/auth.guard';
+import { HomeLandingComponent, homeLandingGuard } from '../../core/guards/home-landing.guard';
 import { organizerGuard, organizerOnlyGuard } from '../../core/guards/organizer.guard';
 import { CreateEventComponent } from './events/create-event/create-event.component';
+import { EventAssistantPageComponent } from './events/event-assistant-page/event-assistant-page.component';
 import { EventDashboardComponent } from './events/event-dashboard/event-dashboard.component';
+import { confirmEventExit } from './events/event-editor/event-editor.component';
 import { EventProofsComponent } from './events/event-proofs/event-proofs.component';
 import { EventQuestionnaireComponent } from './events/event-questionnaire/event-questionnaire.component';
 import { EventReviewComponent } from './events/event-review/event-review.component';
@@ -28,7 +31,8 @@ export const ORGANIZER_ROUTES: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        redirectTo: '/e',
+        canActivate: [homeLandingGuard],
+        component: HomeLandingComponent,
       },
       {
         path: 'eventos/:id/previa',
@@ -78,13 +82,24 @@ export const ORGANIZER_ROUTES: Routes = [
       {
         path: 'eventos/novo',
         canActivate: [organizerOnlyGuard],
+        canDeactivate: [confirmEventExit],
         component: CreateEventComponent,
+      },
+      {
+        path: 'eventos/novo/assistente',
+        canActivate: [organizerOnlyGuard],
+        component: EventAssistantPageComponent,
       },
       {
         path: 'eventos/:id',
         pathMatch: 'full',
         canActivate: [organizerGuard],
         component: EventDashboardComponent,
+      },
+      {
+        path: 'eventos/:id/assistente',
+        canActivate: [organizerGuard],
+        component: EventAssistantPageComponent,
       },
       {
         path: 'eventos/:id/inscritos',
@@ -109,17 +124,20 @@ export const ORGANIZER_ROUTES: Routes = [
       ...EVENT_SECTION_ROUTES.map(({ path, section }) => ({
         path: `eventos/:id/${path}`,
         canActivate: [organizerGuard],
+        canDeactivate: [confirmEventExit],
         component: EventSectionComponent,
         data: { section },
       })),
       {
         path: 'eventos/:id/provas',
         canActivate: [organizerGuard],
+        canDeactivate: [confirmEventExit],
         component: EventProofsComponent,
       },
       {
         path: 'eventos/:id/questionario',
         canActivate: [organizerGuard],
+        canDeactivate: [confirmEventExit],
         component: EventQuestionnaireComponent,
       },
       {

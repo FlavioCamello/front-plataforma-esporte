@@ -204,6 +204,12 @@ export interface WithdrawalRequestDto {
   receiptFileName?: string | null;
 }
 
+/** UC-58 — valor de cartão ainda retido, agrupado pela data em que libera. */
+export interface HeldCardReleaseDto {
+  availableAtUtc: string;
+  amount: number;
+}
+
 /** UC-58 — saldo disponível para saque do evento. */
 export interface EventPayoutDto {
   availableAmount: number;
@@ -214,6 +220,7 @@ export interface EventPayoutDto {
   cardReleasedAmount: number;
   cardHoldDays: number;
   requests: WithdrawalRequestDto[];
+  heldCardReleases?: HeldCardReleaseDto[];
 }
 
 export interface ListEventRegistrationsParams {

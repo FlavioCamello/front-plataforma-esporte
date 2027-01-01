@@ -20,6 +20,8 @@ import {
   EventModules,
 } from '../../../../core/models/event.model';
 import { USER_HOME_ROUTE } from '../../../../core/routing/app-routes';
+import { EventEditorComponent } from '../event-editor/event-editor.component';
+import { EventAssistantLaunchComponent } from '../event-assistant-launch/event-assistant-launch.component';
 
 const TYPE_OPTIONS: Array<{ value: CustomFormQuestionType; label: string }> = [
   { value: 'Text', label: 'Texto' },
@@ -32,6 +34,7 @@ const TYPE_OPTIONS: Array<{ value: CustomFormQuestionType; label: string }> = [
   selector: 'app-event-questionnaire',
   standalone: true,
   imports: [
+    EventEditorComponent,
     ReactiveFormsModule,
     RouterLink,
     MatCardModule,
@@ -42,6 +45,7 @@ const TYPE_OPTIONS: Array<{ value: CustomFormQuestionType; label: string }> = [
     MatSelectModule,
     MatSlideToggleModule,
     MatCheckboxModule,
+    EventAssistantLaunchComponent,
   ],
   templateUrl: './event-questionnaire.component.html',
   styleUrl: './event-questionnaire.component.scss',
@@ -59,7 +63,6 @@ export class EventQuestionnaireComponent implements OnInit {
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
   readonly event = signal<EventDetail | null>(null);
 
   readonly isCancelled = computed(() => this.event()?.status === 'Cancelled');
@@ -78,10 +81,6 @@ export class EventQuestionnaireComponent implements OnInit {
 
   ngOnInit(): void {
     void this.load();
-  }
-
-  dashboardPath(): string {
-    return `${this.homeRoute}/eventos/${this.eventId}`;
   }
 
   isChoice(index: number): boolean {
@@ -148,14 +147,13 @@ export class EventQuestionnaireComponent implements OnInit {
     return ids.length === 0 || ids.includes(proofId);
   }
 
-  async save(): Promise<void> {
+  async save(destination: string): Promise<void> {
     if (!this.canEdit() || this.saving()) {
       return;
     }
 
     this.form.markAllAsTouched();
     this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.saving.set(true);
 
     try {
@@ -172,16 +170,13 @@ export class EventQuestionnaireComponent implements OnInit {
 
       this.event.set(updated);
       this.patchForm(updated);
-      this.successMessage.set('Questionário salvo.');
+      this.form.markAsPristine();
+      void this.router.navigateByUrl(destination);
     } catch (error) {
       this.errorMessage.set(getAuthErrorMessage(error));
     } finally {
       this.saving.set(false);
     }
-  }
-
-  back(): void {
-    void this.router.navigateByUrl(this.dashboardPath());
   }
 
   private async load(): Promise<void> {
